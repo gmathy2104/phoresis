@@ -80,7 +80,8 @@ git clone https://github.com/gmathy2104/phoresis.git ~/phoresis
 ~/phoresis/scripts/mac/phoresis.sh install
 ```
 
-It asks for the admin and lab accounts once, then:
+It asks for the admin account once, and for a second account without admin rights if you want one (Enter
+skips it: the admin creates accounts in the app, under `/admin/`), then:
 
 1. installs what is missing with Homebrew (`uv`, `caddy`, `redis`, `node`, `git-lfs`, PostgreSQL),
    after asking;
@@ -88,7 +89,7 @@ It asks for the admin and lab accounts once, then:
 3. writes `.env` (secrets generated, ports chosen, mode 600);
 4. creates the `phoresis` role and database in the local PostgreSQL;
 5. builds the Python environment (Python 3.12, managed by uv) and the stylesheet;
-6. migrates, collects static files, seeds groups, ladders and the two accounts;
+6. migrates, collects static files, seeds groups, ladders and the account(s);
 7. installs and starts the seven LaunchAgents.
 
 Then open the address it prints, `https://phoresis.local:8443` on a Mac that also runs CamHub

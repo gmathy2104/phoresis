@@ -138,8 +138,8 @@ After Docker and Postgres are confirmed, the installer walks you through the `.e
 
 You will be asked for:
 
-- **Admin email + password** — the Django superuser, used for `/admin/` only. Store this somewhere safe; it's not recoverable without database access.
-- **Lab user email + password** — the day-to-day account you'll sign in with from the browser.
+- **Admin email + password** — the Django superuser: it uses the whole app and creates other accounts under `/admin/`. Store this somewhere safe; it's not recoverable without database access.
+- **Lab user email + password** (optional) — a day-to-day account without admin rights. Press Enter at the email to skip it; the admin can create it later under `/admin/`.
 - **Image variant** — `cpu` (default) or `cuda` if you have an NVIDIA GPU.
 - **Media directory** — default `./_phoresis_data/media` under the install folder; pick a different drive if you expect lots of gels.
 
@@ -157,7 +157,7 @@ If the browser shows a certificate warning, the trust-store import in step 3 did
 
 ## 9. Step 7 — Sign in
 
-Use the **lab user** credentials from step 6 (not the admin credentials — those are for `/admin/` only). After sign-in you land on the dashboard, with empty KPI cards and an "Upload your first gel" empty state.
+Use the **lab user** credentials from step 5, or the admin credentials if you skipped the lab user. After sign-in you land on the dashboard, with empty KPI cards and an "Upload your first gel" empty state.
 
 ## 10. Step 8 — Daily use
 

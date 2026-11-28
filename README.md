@@ -56,7 +56,7 @@ The script is **idempotent** — re-runnable safely if anything is interrupted. 
 | 6 | Adds `127.0.0.1 phoresis` to your hosts file | for `https://phoresis/` |
 | 7 | Creates `%USERPROFILE%\Phoresis-Data\media\` (host bind-mount) | overridable with `-DataDir D:\Phoresis-Data` |
 | 8 | Migrates from a legacy `phoresis_media` Docker volume if present | one-shot |
-| 9 | Generates `.env` (asks: admin email/password, primary lab user email/password/name) | only on first run; delete `.env` to regenerate |
+| 9 | Generates `.env` (asks: admin email/password, then an optional primary lab user email/password/name — Enter skips it) | only on first run; delete `.env` to regenerate |
 | 10 | **CPU**: pulls `ghcr.io/gmathy2104/phoresis-app:latest-cpu` from GHCR (single shared image for web/worker/scheduler)<br>**CUDA**: builds locally with `docker compose build` (~15-25 min one-time, fast on subsequent updates thanks to layer cache; uv installs torch cu128 directly from download.pytorch.org/whl/cu128) | CUDA images are NOT shipped via CI by design — see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) §"CI/CD flow" |
 | 11 | `docker compose up -d` brings up Caddy + Django + Celery worker + Celery beat + Redis + Watchtower | |
 | 12 | Waits for `https://phoresis/healthz/live/` to return 200 | up to 90 s |
@@ -73,11 +73,11 @@ python manage.py migrate              # applies all migrations
 python manage.py seed_groups          # creates the 3 default groups (Lab User / Reviewer / Admin)
 python manage.py seed_ladder_templates # seeds standard MW ladders
 python manage.py create_initial_users --from-env --skip-existing
-                                      # creates admin + primary lab user from .env values
+                                      # creates the admin, and the primary lab user if .env names one
 python manage.py collectstatic --noinput  # bakes static files
 ```
 
-You don't have to run any of these by hand. Sign in with the **primary lab user** credentials you entered in step 9.
+You don't have to run any of these by hand. Sign in with the **primary lab user** credentials you entered in step 9, or with the admin account if you skipped that user: the admin uses the whole app and creates other accounts under `/admin/`.
 
 ### 4. Daily use
 

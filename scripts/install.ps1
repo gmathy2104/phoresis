@@ -374,13 +374,21 @@ if (Test-Path $envPath) {
     Write-Sub ".env already exists - keeping it (delete to regenerate)"
 } else {
     Write-Sub "Generating .env interactively"
-    $adminEmail = Read-Host "Admin email"
+    do { $adminEmail = (Read-Host "Admin email").Trim() } while (-not $adminEmail)
     $adminPwdSecure = Read-Host "Admin password" -AsSecureString
     $adminPwd = ConvertFrom-SecureToPlain -Secure $adminPwdSecure
-    $userEmail  = Read-Host "Primary lab user email"
-    $userPwdSecure = Read-Host "Primary lab user password" -AsSecureString
-    $userPwd = ConvertFrom-SecureToPlain -Secure $userPwdSecure
-    $userName   = Read-Host "Primary lab user full name"
+    # Optional: the admin can create every other account in /admin/, and create_initial_users
+    # skips a lab user that .env does not name.
+    Write-Sub "A second account, without admin rights, is optional: Enter to skip."
+    $userEmail = (Read-Host "Primary lab user email (optional)").Trim()
+    if ($userEmail) {
+        $userPwdSecure = Read-Host "Primary lab user password" -AsSecureString
+        $userPwd = ConvertFrom-SecureToPlain -Secure $userPwdSecure
+        $userName = (Read-Host "Primary lab user full name [Lab User]").Trim()
+        if (-not $userName) { $userName = 'Lab User' }
+    } else {
+        Write-Sub "No lab account: the admin creates accounts in the app, under /admin/."
+    }
 
     $secret = -join ((48..57) + (65..90) + (97..122) | Get-Random -Count 50 | ForEach-Object { [char]$_ })
 
@@ -397,11 +405,13 @@ if (Test-Path $envPath) {
         REDIS_PORT               = '6379'
         ADMIN_EMAIL              = $adminEmail
         ADMIN_PASSWORD           = $adminPwd
-        PRIMARY_USER_EMAIL       = $userEmail
-        PRIMARY_USER_PASSWORD    = $userPwd
-        PRIMARY_USER_FULL_NAME   = $userName
         PHORESIS_IMAGE_VARIANT   = $resolvedVariant
         TZ                       = 'Europe/Brussels'
+    }
+    if ($userEmail) {
+        $envMap.PRIMARY_USER_EMAIL     = $userEmail
+        $envMap.PRIMARY_USER_PASSWORD  = $userPwd
+        $envMap.PRIMARY_USER_FULL_NAME = $userName
     }
     Write-EnvFile -Path $envPath -Map $envMap
     Write-Ok ".env written with $resolvedVariant variant"

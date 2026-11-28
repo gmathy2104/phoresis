@@ -506,18 +506,31 @@ cmd_install() {
   ok "Tools present"
 
   title "Configuration ($ENV_FILE)"
-  if [ ! -f "$ENV_FILE" ]; then
-    : >"$ENV_FILE"
+  # Asked while .env names no admin, not only while there is no .env: a first run stopped at these
+  # questions leaves an empty file, and a .env written beforehand (DB_PORT, DB_NAME) holds no account
+  # either. Both used to install an app nobody could sign in to. Nothing already in .env is replaced.
+  if [ ! -f "$ENV_FILE" ] || [ -z "$(env_get ADMIN_EMAIL)" ]; then
+    [ -f "$ENV_FILE" ] || : >"$ENV_FILE"
     chmod 600 "$ENV_FILE"
     if [ "$ASSUME_YES" = 1 ]; then
       fail "--yes needs an existing .env with ADMIN_EMAIL and ADMIN_PASSWORD (see .env.mac.example)"
     fi
-    info "First install: the two accounts created at first start."
-    env_set ADMIN_EMAIL "$(ask "Admin email")"
+    info "First install: the admin account, created at first start."
+    local admin_email="" lab_email
+    while [ -z "$admin_email" ]; do admin_email="$(ask "Admin email")"; done
+    env_set ADMIN_EMAIL "$admin_email"
     env_set ADMIN_PASSWORD "$(ask_secret "Admin password")"
-    env_set PRIMARY_USER_EMAIL "$(ask "Lab user email")"
-    env_set PRIMARY_USER_PASSWORD "$(ask_secret "Lab user password")"
-    env_set PRIMARY_USER_FULL_NAME "$(ask "Lab user full name")"
+    # Optional: the admin can create every other account in /admin/, and create_initial_users
+    # skips a lab user that .env does not name.
+    info "A second account, without admin rights, is optional: Enter to skip."
+    lab_email="$(ask "Lab user email (optional)")"
+    if [ -n "$lab_email" ]; then
+      env_set PRIMARY_USER_EMAIL "$lab_email"
+      env_set PRIMARY_USER_PASSWORD "$(ask_secret "Lab user password")"
+      env_set PRIMARY_USER_FULL_NAME "$(ask "Lab user full name" "Lab User")"
+    else
+      info "No lab account: the admin creates accounts in the app, under /admin/."
+    fi
   else
     info ".env exists: kept, missing values completed"
   fi
