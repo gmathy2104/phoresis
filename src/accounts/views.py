@@ -5,11 +5,13 @@ from django.contrib.auth.views import LoginView, PasswordChangeView
 from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import render
 from django.urls import reverse_lazy
+from django.utils.safestring import mark_safe
 from django.views.decorators.http import require_POST
 
+from .device_trust import device_page
 from .forms import PhoresisLoginForm
 from .security import has_two_factor, requires_two_factor
-from .two_factor import backup_codes_left
+from .two_factor import backup_codes_left, qr_svg
 
 
 class PhoresisLoginView(LoginView):
@@ -22,6 +24,7 @@ class PhoresisLoginView(LoginView):
 def profile_view(request: HttpRequest) -> HttpResponse:
     user = request.user
     enrolled = has_two_factor(user)
+    page = device_page()
     return render(
         request,
         "accounts/profile.html",
@@ -32,6 +35,9 @@ def profile_view(request: HttpRequest) -> HttpResponse:
             # Outcome of the last action, carried in the query string (the pages show no flash messages).
             "two_factor_notice": request.GET.get("two_factor", ""),
             "password_changed": request.GET.get("password") == "changed",
+            # Behind a shared Caddy that publishes one: the page a new device opens to trust this Mac.
+            "device_page": page,
+            "device_page_qr": mark_safe(qr_svg(page.url)) if page else "",  # noqa: S308 - drawn here
         },
     )
 

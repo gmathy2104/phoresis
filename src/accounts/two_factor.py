@@ -47,7 +47,7 @@ def _clean_token(raw: str) -> str:
     return re.sub(r"[\s-]", "", raw or "").lower()
 
 
-def _qr_svg(data: str) -> str:
+def qr_svg(data: str) -> str:
     """The provisioning URL as an inline SVG: no image file, no external service."""
     image = qrcode.make(data, image_factory=qrcode.image.svg.SvgPathImage, box_size=8, border=2)
     return image.to_string(encoding="unicode")
@@ -106,7 +106,7 @@ def setup_view(request: HttpRequest) -> HttpResponse:
         request,
         "accounts/two_factor_setup.html",
         {
-            "qr_svg": mark_safe(_qr_svg(device.config_url)),  # noqa: S308 - generated here, not user input
+            "qr_svg": mark_safe(qr_svg(device.config_url)),  # noqa: S308 - generated here, not user input
             "secret": " ".join(secret[i : i + 4] for i in range(0, len(secret), 4)),
             "error": error,
             "next_url": _next_url(request),

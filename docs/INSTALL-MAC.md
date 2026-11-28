@@ -107,6 +107,12 @@ authority is trusted (behind the shared Caddy, the authority to trust is CamHub'
 prints the `sudo security add-trusted-cert ...` command to run on the Mac, and the path of the
 `root.crt` to copy to other computers.
 
+Behind a shared Caddy that publishes a page for new devices, the **Profile** page of Phoresis shows
+a card, "Trust this Mac on a new device": the address of that page, its QR code to scan with a
+phone, and the authority's SHA-256 fingerprint to compare before trusting it. Phoresis reads two
+files next to the sites folder given to `shared-caddy use`: `../welcome.url` (one `http://` address)
+and `../www/ca.crt` (the authority). Without them the card is not shown.
+
 ### A Mac mini that restarts on its own
 
 LaunchAgents start when the user session opens. For Phoresis to come back after a power cut without

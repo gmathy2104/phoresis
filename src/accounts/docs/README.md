@@ -68,6 +68,7 @@ Tests never lock out (`AXES_ENABLED = False` in `settings.test`); `tests/test_se
 | `security.py` | who a failed login is counted against; who must use two-factor |
 | `middleware.py` | holds back a session without its second factor |
 | `two_factor.py` | setup (QR code), code at sign-in, backup codes, turn off |
+| `device_trust.py` | Mac install behind a shared Caddy: the page a new device opens to trust the certificate authority, shown on the profile (`docs/INSTALL-MAC.md`) |
 | `management/commands/reset_two_factor.py` | operator's way back in for a user |
 | `permissions.py` | group helpers |
 | `migrations/0002_seed_groups.py` | data migration seeding the 3 groups |

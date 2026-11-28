@@ -247,6 +247,10 @@ CACHES = {
 # place under the same name: no row changes. Unset (Windows / Docker), it is a plain FileSystemStorage.
 PHORESIS_MEDIA_ARCHIVE_ROOT = os.environ.get("PHORESIS_MEDIA_ARCHIVE_ROOT", "").strip()
 
+# The sites folder of the Caddy that serves Phoresis on the Mac install when it is not its own
+# (scripts/mac/phoresis.sh shared-caddy). Read by accounts/device_trust.py only; empty elsewhere.
+PHORESIS_SHARED_CADDY_DIR = os.environ.get("PHORESIS_SHARED_CADDY_DIR", "").strip()
+
 
 def _env_gb(key: str, default: str) -> int:
     """A size given in GB (decimals allowed), in bytes."""

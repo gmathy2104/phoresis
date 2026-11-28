@@ -92,6 +92,21 @@
     </div>
     {% card_close %}
 
+    {% if device_page %}
+    {% card_open hover=False %}
+    <h2 class="mb-4 text-lg font-semibold">Trust this Mac on a new device</h2>
+    <div class="flex flex-wrap items-start gap-5 text-sm">
+        <div class="shrink-0 rounded-lg bg-white p-2">{{ device_page_qr }}</div>
+        <div class="min-w-0 flex-1 space-y-3">
+            <p class="text-text-muted">A phone or a computer that opens Phoresis for the first time shows a certificate warning. Scan this code with its camera, or open the address below: the page installs this Mac's certificate authority and lists the steps.</p>
+            <p><a href="{{ device_page.url }}" rel="noreferrer" class="break-all font-medium text-accent-700 underline">{{ device_page.url }}</a></p>
+            <p class="text-text-muted">That page is not encrypted. Before trusting the certificate, compare its SHA-256 fingerprint with this one:</p>
+            <p class="break-all font-mono text-xs">{{ device_page.fingerprint }}</p>
+        </div>
+    </div>
+    {% card_close %}
+    {% endif %}
+
     {% card_open %}
     <h2 class="mb-4 text-lg font-semibold">Account details</h2>
     <dl class="grid grid-cols-2 gap-4 text-sm">
