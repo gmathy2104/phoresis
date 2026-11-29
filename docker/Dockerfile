@@ -138,6 +138,19 @@ ENV DJANGO_SETTINGS_MODULE=phoresis.settings.prod \
 # `phoresis` and `phoresis_core` without going through manage.py's sys.path
 # injection. manage.py still works the same way.
 
+# Security updates of the distribution. The base image and the apt layer of the
+# deps stage are both served from the build cache, so a package fixed upstream
+# after that cache was written would otherwise stay vulnerable in the image
+# (Trivy, which ignores unfixed CVEs, then fails on it). CI and the release
+# build pass a new APT_REFRESH on every run, so this layer is never reused
+# there; it sits after the dependency layers on purpose, so they stay cached.
+# A local build without the arg re-runs it only when the Dockerfile changes.
+ARG APT_REFRESH=none
+RUN echo "apt refresh: ${APT_REFRESH}" && \
+    apt-get update && \
+    DEBIAN_FRONTEND=noninteractive apt-get upgrade -y --no-install-recommends && \
+    rm -rf /var/lib/apt/lists/*
+
 # Non-root user.
 # Ubuntu 24.04 (CUDA stage base) ships with a default 'ubuntu' user at UID 1000.
 # Remove it first so we can claim UID 1000 for 'phoresis' — keeps host-side

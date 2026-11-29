@@ -58,7 +58,7 @@ $composeArgs = Get-ComposeArgs -WithGpu:($variant -eq 'cuda')
 # (GPU machines build their own -- see install.ps1 step 6 + docs/INSTALL.md).
 if ($variant -eq 'cuda') {
     Write-Step "docker compose build (cuda -- local rebuild)"
-    & docker compose @composeArgs build --build-arg TORCH_VARIANT=cuda
+    & docker compose @composeArgs build --build-arg TORCH_VARIANT=cuda --build-arg "APT_REFRESH=$(Get-Date -Format yyyyMMdd)"
     if ($LASTEXITCODE -ne 0) {
         Write-Err "Build failed (exit $LASTEXITCODE)"
         exit $LASTEXITCODE

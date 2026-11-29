@@ -132,7 +132,9 @@ jobs:
         with:
           context: .
           file: docker/Dockerfile
-          build-args: TORCH_VARIANT=cpu
+          build-args: |
+            TORCH_VARIANT=cpu
+            APT_REFRESH=${{ github.run_id }}-${{ github.run_attempt }}
           push: false
           tags: phoresis-app:ci-cpu
           cache-from: type=gha
@@ -153,7 +155,9 @@ jobs:
         with:
           context: .
           file: docker/Dockerfile
-          build-args: TORCH_VARIANT=cpu
+          build-args: |
+            TORCH_VARIANT=cpu
+            APT_REFRESH=${{ github.run_id }}-${{ github.run_attempt }}
           push: false
           tags: phoresis-app:trivy
           cache-from: type=gha
