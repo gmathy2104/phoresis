@@ -57,6 +57,23 @@ fail() {
 }
 usage() { awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"; }
 
+# ───────────────────────── PostgreSQL's tools ─────────────────────────
+# Homebrew's postgresql@N formulae are keg-only: installed and started, they put psql-N in Homebrew's
+# bin folder, but no psql, pg_isready or pg_dump. Without a `brew link`, take them from the formula's
+# own folder: the one install asks for first, else the newest one there. A psql already on PATH wins.
+postgres_on_path() { # true when psql can be run; adds the formula's bin folder to PATH when needed
+  command -v psql >/dev/null 2>&1 && return 0
+  local dir found=""
+  for dir in /opt/homebrew/opt/postgresql@*/bin /usr/local/opt/postgresql@*/bin \
+    /usr/local/opt/postgresql@18/bin /opt/homebrew/opt/postgresql@18/bin; do
+    if [ -x "$dir/psql" ]; then found="$dir"; fi
+  done
+  [ -n "$found" ] || return 1
+  PATH="$PATH:$found"
+  export PATH
+}
+postgres_on_path || true
+
 # ───────────────────────── .env ─────────────────────────
 # KEY=VALUE lines; everything after the first "=" is the value (spaces allowed, optional quotes).
 env_get() { # env_get KEY [DEFAULT]
@@ -352,7 +369,7 @@ need_brew() { # need_brew FORMULA... : install what is missing, after asking
       uv | caddy | node) command -v "$formula" >/dev/null 2>&1 || missing="$missing $formula" ;;
       redis) command -v redis-server >/dev/null 2>&1 || missing="$missing redis" ;;
       git-lfs) command -v git-lfs >/dev/null 2>&1 || missing="$missing git-lfs" ;;
-      postgresql@*) command -v psql >/dev/null 2>&1 || missing="$missing $formula" ;;
+      postgresql@*) postgres_on_path || missing="$missing $formula" ;;
     esac
   done
   [ -n "$missing" ] || return 0
@@ -365,6 +382,7 @@ need_brew() { # need_brew FORMULA... : install what is missing, after asking
   fi
   # shellcheck disable=SC2086
   brew install $missing
+  postgres_on_path || true # a formula just installed: its tools are not linked either
 }
 
 random_secret() { LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c "${1:-50}" || true; }

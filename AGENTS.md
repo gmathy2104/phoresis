@@ -224,6 +224,9 @@ path. Rules learned while building it:
   refuses a name outside the local network. Try such a change against a stand-in
   (`PHORESIS_SOCLE_DIR` pointing at a folder with a `bin/socle` that records its calls), never
   against the socle of the Mac.
+- **PostgreSQL's tools are not on the PATH** of a Mac where Homebrew alone installed
+  `postgresql@18` (keg-only: only `psql-18` is linked). `postgres_on_path` adds the formula's `bin`
+  folder; do not test `command -v psql` to decide that PostgreSQL is missing.
 - **Never bind or reuse another app's resources.** Ports are picked free at install and stored in
   `.env`; Redis is Phoresis' own instance (6390, password), never the Homebrew service on 6379;
   the database is a separate role + database in the shared PostgreSQL.

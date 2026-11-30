@@ -95,7 +95,9 @@ It asks for the admin account once, and for a second account without admin right
 skips it: the admin creates accounts in the app, under `/admin/`), then:
 
 1. installs what is missing with Homebrew (`uv`, `caddy`, `redis`, `node`, `git-lfs`, PostgreSQL),
-   after asking;
+   after asking. Homebrew does not link `postgresql@18` (`psql` is not on the PATH): the script finds
+   its tools in the formula's own folder, no `brew link` is needed. The server must run:
+   `brew services start postgresql@18`;
 2. fetches the ML models from Git LFS;
 3. writes `.env` (secrets generated, ports chosen, mode 600);
 4. creates the `phoresis` role and database in the local PostgreSQL;
