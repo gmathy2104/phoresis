@@ -215,8 +215,18 @@ path. Rules learned while building it:
 
 - **One site block, two ways to serve it.** `site_block` writes the Phoresis site once; it goes
   into Phoresis' own Caddyfile (`tls internal`) or, with `PHORESIS_SHARED_CADDY_DIR`, into a file
-  read by the Caddy of the app that holds port 443 (`import shared_tls`). Never write a rule in one
-  and not the other: the media check and the security headers live in that block.
+  read by the Caddy that holds port 443 (`import shared_tls`): the socle's (`~/mac_socle`), which
+  `install` joins by itself when it runs. Never write a rule in one and not the other: the media
+  check and the security headers live in that block.
+- **Everything that changes the site goes through `publish_site`**, which hands it to the socle
+  with `socle add` (site and names validated together, reload without a cut). Call it before
+  stopping or removing anything, and put `.env` back when it returns 1: the socle's authority
+  refuses a name outside the local network. Try such a change against a stand-in
+  (`PHORESIS_SOCLE_DIR` pointing at a folder with a `bin/socle` that records its calls), never
+  against the socle of the Mac.
+- **PostgreSQL's tools are not on the PATH** of a Mac where Homebrew alone installed
+  `postgresql@18` (keg-only: only `psql-18` is linked). `postgres_on_path` adds the formula's `bin`
+  folder; do not test `command -v psql` to decide that PostgreSQL is missing.
 - **Never bind or reuse another app's resources.** Ports are picked free at install and stored in
   `.env`; Redis is Phoresis' own instance (6390, password), never the Homebrew service on 6379;
   the database is a separate role + database in the shared PostgreSQL.

@@ -12,7 +12,7 @@
 #   scripts/mac/phoresis.sh restore DIR    restore a backup snapshot (asks for confirmation)
 #   scripts/mac/phoresis.sh archive-disk PATH   use PATH (a folder on an external disk) as the media archive
 #   scripts/mac/phoresis.sh extra-host add|remove NAME   one more name to answer on (a VPN name); extra-host list
-#   scripts/mac/phoresis.sh shared-caddy use DIR [PORT] | off | status   be served by another app's Caddy (no port in the URL)
+#   scripts/mac/phoresis.sh shared-caddy use DIR [PORT] | off | status   be served by the socle's Caddy (no port in the URL; install does it)
 #   scripts/mac/phoresis.sh storage ...    manage.py media_storage (status, archive, restore, verify)
 #   scripts/mac/phoresis.sh manage ...     any manage.py command, with the service's environment
 #   scripts/mac/phoresis.sh trust          how to make this Mac (and others) trust the HTTPS certificate
@@ -23,7 +23,7 @@
 #
 # Runs next to other apps on the same Mac (CamHub): its own ports, its own Redis, its own database
 # in the shared Homebrew PostgreSQL, its own launchd labels. One program only can hold port 443:
-# with `shared-caddy`, the Caddy of the app that holds it serves Phoresis too, under its own name.
+# the socle (~/mac_socle) holds it and serves every app under its own name; `install` joins it.
 # Written for the stock /bin/bash 3.2.
 set -euo pipefail
 umask 077
@@ -56,6 +56,23 @@ fail() {
   exit 1
 }
 usage() { awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"; }
+
+# ───────────────────────── PostgreSQL's tools ─────────────────────────
+# Homebrew's postgresql@N formulae are keg-only: installed and started, they put psql-N in Homebrew's
+# bin folder, but no psql, pg_isready or pg_dump. Without a `brew link`, take them from the formula's
+# own folder: the one install asks for first, else the newest one there. A psql already on PATH wins.
+postgres_on_path() { # true when psql can be run; adds the formula's bin folder to PATH when needed
+  command -v psql >/dev/null 2>&1 && return 0
+  local dir found=""
+  for dir in /opt/homebrew/opt/postgresql@*/bin /usr/local/opt/postgresql@*/bin \
+    /usr/local/opt/postgresql@18/bin /opt/homebrew/opt/postgresql@18/bin; do
+    if [ -x "$dir/psql" ]; then found="$dir"; fi
+  done
+  [ -n "$found" ] || return 1
+  PATH="$PATH:$found"
+  export PATH
+}
+postgres_on_path || true
 
 # ───────────────────────── .env ─────────────────────────
 # KEY=VALUE lines; everything after the first "=" is the value (spaces allowed, optional quotes).
@@ -94,6 +111,16 @@ env_default() { # env_default KEY VALUE : set only when absent or empty
   [ -n "$(env_get "$1")" ] || env_set "$1" "$2"
 }
 
+env_default_port() { # env_default_port KEY PORT... : the first free one, looked for only when the key is absent
+  # Not env_default KEY "$(pick_port ...)": that looks for a port at every install, ours included, and
+  # a failure inside $( ) neither stops the script nor leaves a value.
+  [ -z "$(env_get "$1")" ] || return 0
+  local key="$1" port
+  shift
+  port="$(pick_port "$@")" || exit 1
+  env_set "$key" "$port"
+}
+
 load_env() { # export every key of .env, then the values derived from it
   [ -f "$ENV_FILE" ] || fail "$ENV_FILE not found: run scripts/mac/phoresis.sh install"
   local line key value
@@ -130,6 +157,11 @@ write_host_settings() { # DJANGO_ALLOWED_HOSTS and DJANGO_CSRF_TRUSTED_ORIGINS, 
 }
 
 shared_caddy() { [ -n "${SHARED_DIR:-}" ]; }
+# The socle (~/mac_socle): the one Caddy and local authority every app of this Mac is served by.
+socle() { "$SOCLE_HOME/bin/socle" "$@"; }
+socle_sites() { (cd "$SOCLE_HOME/var/sites" 2>/dev/null && pwd -P) || true; }
+socle_active() { [ -x "$SOCLE_HOME/bin/socle" ] && socle active >/dev/null 2>&1; }
+via_socle() { shared_caddy && [ "$SHARED_DIR" = "$(socle_sites)" ]; }
 shared_site_file() { printf '%s/%s.caddy' "$SHARED_DIR" "${LABEL_PREFIX#local.}"; }
 
 derive() { # paths and ports every command needs; .env wins when it sets them
@@ -144,6 +176,7 @@ derive() { # paths and ports every command needs; .env wins when it sets them
   ARCHIVE_ROOT="${PHORESIS_MEDIA_ARCHIVE_ROOT:-}"
   # Set: no Caddy of our own, our site is a file in that folder, read by another app's Caddy.
   SHARED_DIR="${PHORESIS_SHARED_CADDY_DIR:-}"
+  SOCLE_HOME="${PHORESIS_SOCLE_DIR:-$HOME/mac_socle}"
   if shared_caddy; then SERVICES="redis web worker beat mdns"; else SERVICES="redis web worker beat caddy mdns"; fi
   ALL_AGENTS="$SERVICES nightly"
   if [ "$HTTPS_PORT" = 443 ]; then BASE_URL="https://$HOSTNAME_PUBLIC"; else BASE_URL="https://$HOSTNAME_PUBLIC:$HTTPS_PORT"; fi
@@ -321,6 +354,7 @@ wait_ready() {
   printf '\n'
   if shared_caddy; then
     warn "$BASE_URL is not served yet. Phoresis itself: scripts/mac/phoresis.sh status"
+    if via_socle; then info "The socle: $SOCLE_HOME/bin/socle status"; fi
     shared_caddy_todo
   else
     warn "Not answering after 90 s: scripts/mac/phoresis.sh logs web"
@@ -335,7 +369,7 @@ need_brew() { # need_brew FORMULA... : install what is missing, after asking
       uv | caddy | node) command -v "$formula" >/dev/null 2>&1 || missing="$missing $formula" ;;
       redis) command -v redis-server >/dev/null 2>&1 || missing="$missing redis" ;;
       git-lfs) command -v git-lfs >/dev/null 2>&1 || missing="$missing git-lfs" ;;
-      postgresql@*) command -v psql >/dev/null 2>&1 || missing="$missing $formula" ;;
+      postgresql@*) postgres_on_path || missing="$missing $formula" ;;
     esac
   done
   [ -n "$missing" ] || return 0
@@ -348,6 +382,7 @@ need_brew() { # need_brew FORMULA... : install what is missing, after asking
   fi
   # shellcheck disable=SC2086
   brew install $missing
+  postgres_on_path || true # a formula just installed: its tools are not linked either
 }
 
 random_secret() { LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c "${1:-50}" || true; }
@@ -539,13 +574,24 @@ cmd_install() {
   env_default DJANGO_SECRET_KEY "$(random_secret 50)"
   env_default DJANGO_DEBUG false
   env_default PHORESIS_HOSTNAME phoresis.local
-  # 443 belongs to whichever app took it first (CamHub on this Mac): Phoresis then answers on 8443.
+  # Without the socle, 443 belongs to whichever program took it first: Phoresis then answers on 8443.
   # Behind another app's Caddy (PHORESIS_SHARED_CADDY_DIR, see shared-caddy): that Caddy's port.
+  # The socle runs on this Mac: be served by it, like every other app (one address without a port, one
+  # authority to trust). PHORESIS_OWN_CADDY=1 in .env keeps a Caddy and a port of our own (shared-caddy off).
+  local joined=0 port_before
+  port_before="$(env_get PHORESIS_HTTPS_PORT)"
+  SOCLE_HOME="$(env_get PHORESIS_SOCLE_DIR "$HOME/mac_socle")"
+  if [ -z "$(env_get PHORESIS_SHARED_CADDY_DIR)" ] && [ "$(env_get PHORESIS_OWN_CADDY 0)" != 1 ] && socle_active; then
+    env_set PHORESIS_SHARED_CADDY_DIR "$(socle_sites)"
+    env_set PHORESIS_HTTPS_PORT 443
+    joined=1
+    info "The socle ($SOCLE_HOME) holds port 443: Phoresis is served by it"
+  fi
   if [ -n "$(env_get PHORESIS_SHARED_CADDY_DIR)" ]; then env_default PHORESIS_HTTPS_PORT 443; fi
-  env_default PHORESIS_HTTPS_PORT "$(pick_port 443 8443 8444 8445)"
-  env_default PHORESIS_WEB_PORT "$(pick_port 8710 8711 8712)"
+  env_default_port PHORESIS_HTTPS_PORT 443 8443 8444 8445
+  env_default_port PHORESIS_WEB_PORT 8710 8711 8712
   env_default REDIS_HOST 127.0.0.1
-  env_default REDIS_PORT "$(pick_port 6390 6391 6392)"
+  env_default_port REDIS_PORT 6390 6391 6392
   env_default REDIS_PASSWORD "$(random_secret 32)"
   env_default REDIS_DB_CELERY 0
   env_default REDIS_DB_CACHE 1
@@ -562,6 +608,17 @@ cmd_install() {
   load_env
   mkdir -p "$DATA_DIR" "$RUN_DIR" "$LOG_DIR" "$MEDIA_ROOT" "$AGENTS_DIR"
   ok "Data folder: $DATA_DIR"
+  # Handed to the socle now, while nothing is stopped yet: a site or a name it refuses (its authority
+  # only signs names of the local network) must not leave a running install without its services.
+  if via_socle && ! (publish_site); then
+    if [ "$joined" = 1 ]; then # .env as it was before this run
+      env_set PHORESIS_SHARED_CADDY_DIR ""
+      env_set PHORESIS_HTTPS_PORT "$port_before"
+      load_env
+      write_host_settings
+    fi
+    fail "Nothing was installed or stopped. Remove the name the socle refuses (scripts/mac/phoresis.sh extra-host remove NAME), or keep a Caddy of our own: PHORESIS_OWN_CADDY=1 in $ENV_FILE. Then re-run install."
+  fi
 
   build_code
 
@@ -577,10 +634,14 @@ cmd_install() {
 
   title "Done"
   info "Open        $BASE_URL"
-  info "Certificate scripts/mac/phoresis.sh trust   (once, so browsers accept it)"
+  if via_socle; then
+    info "Certificate the socle's, one authority for every app of this Mac: scripts/mac/phoresis.sh trust"
+  else
+    info "Certificate scripts/mac/phoresis.sh trust   (once, so browsers accept it)"
+  fi
   if ! shared_caddy && [ "$HTTPS_PORT" != 443 ]; then
-    info "No port     another app holds 443. To be served by its Caddy, as https://$HOSTNAME_PUBLIC:"
-    info "            scripts/mac/phoresis.sh shared-caddy use <its sites folder>"
+    info "No port     another program holds 443. To be served by the socle, as https://$HOSTNAME_PUBLIC:"
+    info "            scripts/mac/phoresis.sh shared-caddy use $SOCLE_HOME/var/sites"
   fi
   if [ -z "$ARCHIVE_ROOT" ]; then
     info "Storage     gels stay on this Mac. To move the oldest to an external disk:"
@@ -598,7 +659,9 @@ cmd_uninstall() {
   local name
   for name in $ALL_AGENTS; do rm -f "$(plist_path "$name")"; done
   ok "launchd agents removed"
-  if shared_caddy && [ -f "$(shared_site_file)" ]; then
+  if via_socle; then
+    socle remove "${LABEL_PREFIX#local.}"
+  elif shared_caddy && [ -f "$(shared_site_file)" ]; then
     rm -f "$(shared_site_file)"
     info "Site file removed from $SHARED_DIR: restart the app that runs the shared Caddy"
   fi
@@ -775,18 +838,30 @@ cmd_extra_host() { # add or remove a name Phoresis answers to, besides PHORESIS_
   else
     [ "$found" = 1 ] || fail "$name is not an extra name"
   fi
+  local before="${PHORESIS_EXTRA_HOSTNAMES:-}"
   env_set PHORESIS_EXTRA_HOSTNAMES "$kept"
   load_env
   write_host_settings
   load_env
-  if shared_caddy; then publish_site; fi
+  if shared_caddy && ! (publish_site); then
+    # Refused, and nothing was restarted: .env goes back to what the running services were started with.
+    env_set PHORESIS_EXTRA_HOSTNAMES "$before"
+    load_env
+    write_host_settings
+    if [ "$action" = add ] && via_socle; then
+      fail "$name was not added. The socle's authority only signs names of the local network (.local, private addresses): for another name, keep a Caddy of our own (scripts/mac/phoresis.sh shared-caddy off)."
+    fi
+    fail "Nothing changed: the names are as they were"
+  fi
   if loaded web; then
     # Django reads the allowed hosts at start, Caddy its site names and certificates.
     for item in $(shared_caddy || printf caddy) web; do boot_out "$item"; done
     start_services
     wait_ready
   fi
-  if [ "$action" = add ] && shared_caddy; then
+  if [ "$action" = add ] && via_socle; then
+    ok "Phoresis now also answers on $(origin_of "$name"): the socle added the name to its certificate and reloaded"
+  elif [ "$action" = add ] && shared_caddy; then
     ok "$name added: the shared Caddy serves it once restarted, with a certificate that includes it"
     shared_caddy_todo
   elif [ "$action" = add ]; then
@@ -807,6 +882,9 @@ cmd_archive_disk() {
   env_set PHORESIS_MEDIA_ARCHIVE_ROOT "$path"
   load_env
   (cd "$ROOT" && "$VENV/python" manage.py media_storage prepare)
+  # The site changes with the archive (media not on this Mac are asked of Django): a shared Caddy
+  # gets the new file now, and the socle reloads by itself.
+  if shared_caddy; then publish_site; fi
   if loaded web; then
     # Django, Celery and Caddy all read the archive path at start.
     local name
@@ -857,6 +935,12 @@ cmd_trust() {
   local cert
   cert="$(ca_cert)"
   title "HTTPS certificate"
+  if via_socle; then
+    info "Phoresis is served by the socle: one local authority for every app of this Mac."
+    info "A device that already opens another of its apps accepts $BASE_URL as it is."
+    info "A new device: $SOCLE_HOME/bin/socle ca   (the authority, its fingerprint, a QR code)"
+    return
+  fi
   if shared_caddy; then
     info "Phoresis is served by another app's Caddy (site file in $SHARED_DIR):"
     info "the certificate comes from that app's local authority, not from Phoresis."
@@ -893,7 +977,7 @@ cmd_status() {
   done
   if shared_caddy; then
     if [ -f "$(shared_site_file)" ]; then
-      ok "caddy    shared with another app ${DIM}($(shared_site_file))${RESET}"
+      ok "caddy    $(via_socle && printf 'the socle serves it' || printf 'shared with another app') ${DIM}($(shared_site_file))${RESET}"
     else
       warn "caddy    shared, but $(shared_site_file) is missing: scripts/mac/phoresis.sh restart"
     fi
@@ -1026,24 +1110,38 @@ EOF
 }
 
 # ───────────────────────── shared Caddy ─────────────────────────
-# One program only can hold port 443. When another app's Caddy holds it (CamHub), Phoresis hands it
-# a site file instead of running its own: that Caddy imports every *.caddy of a folder and offers
-# the snippet `shared_tls` (its certificate). Phoresis is then https://phoresis.local, no port.
-publish_site() { # write our site into the shared folder; say so when it changed
+# One program only can hold port 443. On a Mac that has the socle (~/mac_socle: one Caddy, one local
+# authority, a folder of sites), Phoresis hands it a site file instead of running a Caddy of its own:
+# `install` does it when the socle runs, `shared-caddy use` at any time. Through `socle add`, which
+# also puts our names in its certificate and reloads; a folder that is not the socle's gets the file
+# alone, and its Caddy has to be restarted by hand. Phoresis is then https://phoresis.local, no port.
+publish_site() { # hand our site to the shared Caddy; 1 when the socle refuses it (nothing changed there)
   local file new
   file="$(shared_site_file)"
   [ -d "$SHARED_DIR" ] || fail "$SHARED_DIR not found (PHORESIS_SHARED_CADDY_DIR): scripts/mac/phoresis.sh shared-caddy off, or put it back"
   new="$(printf '# Written by %s (shared-caddy): edit the script, not this file.\n' "$ROOT/scripts/mac/phoresis.sh"
     site_block "import shared_tls")"
+  if via_socle; then
+    # The socle validates the site with the ones in place, adds our names to its certificate and
+    # reloads without a cut. It does nothing when both are already there.
+    local draft="$RUN_DIR/site.caddy" handed=0
+    mkdir -p "$RUN_DIR"
+    (umask 077 && printf '%s\n' "$new" >"$draft")
+    socle add "${LABEL_PREFIX#local.}" --site "$draft" --names "$(all_hostnames | tr -s ' ' | sed -e 's/ $//' -e 's/ /,/g')" || handed=1
+    rm -f "$draft"
+    [ "$handed" = 0 ] || warn "The socle refused the site of Phoresis (its message is above): it serves what it served before"
+    return "$handed"
+  fi
   if [ -f "$file" ] && [ "$(cat "$file")" = "$new" ]; then return 0; fi
-  (umask 077 && printf '%s\n' "$new" >"$file.tmp" && mv "$file.tmp" "$file")
+  (umask 077 && printf '%s\n' "$new" >"$file.tmp" && mv "$file.tmp" "$file") || return 1
   info "Site file written: $file"
 }
 
 shared_caddy_todo() {
+  if via_socle; then return 0; fi # publish_site handed the names to the socle, which reloaded
   info "The shared Caddy reads site files when it starts, and its certificate must hold every name"
-  info "($(all_hostnames | tr -s ' ' | sed -e 's/ $//' -e 's/ /, /g')). With CamHub, in its folder:"
-  info "    PKI_EXTRA_HOSTNAMES=<those names> in .env, then: make hub-restart"
+  info "($(all_hostnames | tr -s ' ' | sed -e 's/ $//' -e 's/ /, /g')): add them the way that app documents it,"
+  info "then restart it. The socle needs none of this: shared-caddy use $SOCLE_HOME/var/sites"
 }
 
 drop_own_caddy() {
@@ -1066,18 +1164,27 @@ cmd_shared_caddy() {
       fi
       ;;
     use)
-      [ -n "$dir" ] || fail "Usage: scripts/mac/phoresis.sh shared-caddy use DIR [PORT]   (CamHub: <its folder>/var/caddy-sites)"
+      [ -n "$dir" ] || fail "Usage: scripts/mac/phoresis.sh shared-caddy use DIR [PORT]   (the socle: ~/mac_socle/var/sites)"
       [ -d "$dir" ] || fail "$dir is not a folder: give the one the shared Caddy reads its sites from"
       case "$port" in '' | *[!0-9]*) fail "PORT is the HTTPS port of the shared Caddy (443)" ;; esac
       dir="$(cd "$dir" && pwd -P)"
       title "Phoresis behind the shared Caddy"
+      local dir_before="$SHARED_DIR" port_before="$HTTPS_PORT" own_before="${PHORESIS_OWN_CADDY:-}"
       env_set PHORESIS_SHARED_CADDY_DIR "$dir"
       env_set PHORESIS_HTTPS_PORT "$port"
+      env_set PHORESIS_OWN_CADDY 0
       load_env
       write_host_settings
       load_env
+      if ! (publish_site); then # before our own Caddy goes: a refusal leaves Phoresis as it was
+        env_set PHORESIS_SHARED_CADDY_DIR "$dir_before"
+        env_set PHORESIS_HTTPS_PORT "$port_before"
+        env_set PHORESIS_OWN_CADDY "$own_before"
+        load_env
+        write_host_settings
+        fail "Nothing changed: Phoresis is still $(origin_of "$HOSTNAME_PUBLIC")"
+      fi
       drop_own_caddy
-      publish_site
       if loaded web; then
         boot_out web # Django reads its allowed hosts and trusted origins at start
         start_services
@@ -1088,10 +1195,16 @@ cmd_shared_caddy() {
     off)
       shared_caddy || fail "Phoresis already runs its own Caddy"
       title "Phoresis back on its own Caddy"
-      rm -f "$(shared_site_file)"
-      info "Site file removed: restart the app that runs the shared Caddy, so it stops serving this name"
+      port="$(pick_port 443 8443 8444 8445)" || exit 1 # before anything is removed
+      if via_socle; then
+        socle remove "${LABEL_PREFIX#local.}"
+      else
+        rm -f "$(shared_site_file)"
+        info "Site file removed: restart the app that runs the shared Caddy, so it stops serving this name"
+      fi
       env_set PHORESIS_SHARED_CADDY_DIR ""
-      env_set PHORESIS_HTTPS_PORT "$(pick_port 443 8443 8444 8445)"
+      env_set PHORESIS_OWN_CADDY 1 # or the next install would join the socle again
+      env_set PHORESIS_HTTPS_PORT "$port"
       load_env
       write_host_settings
       load_env

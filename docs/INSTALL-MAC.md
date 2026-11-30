@@ -12,7 +12,7 @@ are independent ways to run the same code.
 | Kept alive by | Docker `restart: unless-stopped` | launchd (`local.phoresis.*` LaunchAgents) |
 | PostgreSQL | native, on the host | native (Homebrew), database `phoresis` in the shared server |
 | Redis | a container | native, an instance of its own (`127.0.0.1:6390`, password) |
-| HTTPS | Caddy container, `https://phoresis` | Caddy, `https://phoresis.local` (its own, or the one of the app that holds port 443) |
+| HTTPS | Caddy container, `https://phoresis` | the socle's Caddy when the Mac has one (`https://phoresis.local`); else its own, on the first free port of 443, 8443, 8444, 8445 |
 | Media | Docker volume `phoresis_phoresis_media` | a folder on the Mac, plus an optional archive on an external disk |
 | Updates | Watchtower, nightly | `phoresis.sh update` (nightly on request) |
 | Backups | `scripts/backup.ps1` | nightly, automatic |
@@ -29,7 +29,7 @@ Nothing is shared except the PostgreSQL server, where each app has its own datab
 | | CamHub | Phoresis |
 |---|---|---|
 | launchd label | `local.camhub.hub` | `local.phoresis.{redis,web,worker,beat,caddy,mdns,nightly}` |
-| HTTPS | 443 (`camhub.local`) | 443 through CamHub's Caddy (`phoresis.local`); 8443 until that is set up |
+| HTTPS | 443 (`camhub.local`), through the socle | 443 (`phoresis.local`), through the socle; a port of its own without it |
 | Django | 127.0.0.1:8000 | 127.0.0.1:8710 |
 | Redis | Homebrew service, 6379 | its own, 6390 |
 | Database | `camhub` | `phoresis` |
@@ -37,35 +37,46 @@ Nothing is shared except the PostgreSQL server, where each app has its own datab
 
 `install` picks free ports itself and writes them to `.env`.
 
-### One address without a port: the shared Caddy
+### One address without a port: the socle
 
-One program only can hold port 443. On a Mac where CamHub holds it, a fresh install of Phoresis
-answers on `https://phoresis.local:8443`. To drop the port, let CamHub's Caddy serve Phoresis too,
-under its own name:
+One program only can hold port 443. On a Mac that has the **socle** (`~/mac_socle`: one Caddy, one local
+certificate authority, a folder where each app drops its site), that program is the socle, and
+`install` joins it by itself: Phoresis runs no Caddy of its own, hands its site and its names to
+`~/mac_socle/bin/socle add`, and answers on `https://phoresis.local`, without a port. The socle
+validates the site with the ones already there, adds the names to its certificate and reloads
+without cutting the other apps.
+
+An install made before the socle, or on a port of its own, joins it at any time:
 
 ```bash
-~/phoresis/scripts/mac/phoresis.sh shared-caddy use ~/app_camera_home/var/caddy-sites
+~/phoresis/scripts/mac/phoresis.sh shared-caddy use ~/mac_socle/var/sites
 ```
 
-Phoresis stops its own Caddy and writes its site as a file in that folder. Then, in CamHub's
-folder, add the name to its certificate and restart it (its `docs/design/caddy-partage.md`):
+What changes:
 
-```
-PKI_EXTRA_HOSTNAMES=phoresis.local      in CamHub's .env
-make hub-restart
-```
+- **One authority for every app.** A device that already opens another app of this Mac accepts
+  Phoresis with nothing more to install. A new device: `~/mac_socle/bin/socle ca` (`phoresis.sh trust`
+  says so).
+- **The socle stopped, Phoresis is not reachable.** Its services keep running; `status` shows it.
+- `extra-host add`, `archive-disk` and a change of the media or static folders (applied by `restart`)
+  are handed to the socle the same way: nothing to restart by hand.
+- **The socle's authority only signs names of the local network** (`.local`, private addresses). A
+  name it refuses, such as a VPN name, is not added and nothing changes; to answer on such a name,
+  keep a Caddy of Phoresis' own.
+- `shared-caddy off` goes back to Phoresis' own Caddy and a port, and writes `PHORESIS_OWN_CADDY=1`
+  in `.env` so that the next `install` does not join again; `shared-caddy status` tells which.
+  Writing that line in `.env` before the first `install` has the same effect.
+- Without the socle, Phoresis runs its own Caddy on the first free port of 443, 8443, 8444, 8445,
+  with an authority of its own (`phoresis.sh trust`).
+- The socle elsewhere than `~/mac_socle`: `PHORESIS_SOCLE_DIR` in `.env`.
 
-Phoresis is then `https://phoresis.local`. What changes:
-
-- **One authority for both apps.** The certificate is CamHub's: a device that already trusts
-  CamHub accepts Phoresis with nothing more to install, and `phoresis.sh trust` says so.
-- **CamHub stopped, Phoresis is not reachable.** Its services keep running; `status` shows it.
-- **The shared Caddy reads site files when it starts.** After `extra-host add`, or a change of the
-  media or static folders, restart CamHub; the extra name must also be in `PKI_EXTRA_HOSTNAMES`.
-- `shared-caddy off` goes back to Phoresis' own Caddy and a port; `shared-caddy status` tells which.
-
-Any app can play CamHub's part: the folder is one its Caddy imports `*.caddy` from, and it offers
-a snippet named `shared_tls` holding its certificate.
+Checked on 2026-11-30 with the installer's outside commands replaced (launchd, the database, the
+build), against a stand-in for the socle and against the socle's own code on a throw-away folder:
+the calls made, the site file it validates, the names, a refused name. A real install joining the
+socle that serves a Mac has not been run yet. A folder that is
+not the socle's still works with `shared-caddy use`: the site file is written there, and that
+Caddy's certificate and restart are then yours to handle (it must import `*.caddy` from the folder
+and offer a snippet named `shared_tls` holding its certificate).
 
 ## Install
 
@@ -84,22 +95,26 @@ It asks for the admin account once, and for a second account without admin right
 skips it: the admin creates accounts in the app, under `/admin/`), then:
 
 1. installs what is missing with Homebrew (`uv`, `caddy`, `redis`, `node`, `git-lfs`, PostgreSQL),
-   after asking;
+   after asking. Homebrew does not link `postgresql@18` (`psql` is not on the PATH): the script finds
+   its tools in the formula's own folder, no `brew link` is needed. The server must run:
+   `brew services start postgresql@18`;
 2. fetches the ML models from Git LFS;
 3. writes `.env` (secrets generated, ports chosen, mode 600);
 4. creates the `phoresis` role and database in the local PostgreSQL;
 5. builds the Python environment (Python 3.12, managed by uv) and the stylesheet;
 6. migrates, collects static files, seeds groups, ladders and the account(s);
-7. installs and starts the seven LaunchAgents.
+7. hands its site to the socle when the Mac has one, then installs and starts the LaunchAgents
+   (seven, six behind the socle: no Caddy of its own).
 
-Then open the address it prints, `https://phoresis.local:8443` on a Mac that also runs CamHub
-(without the port once the shared Caddy is set up, see above).
+Then open the address it prints: `https://phoresis.local` on a Mac that has the socle,
+`https://phoresis.local:8443` (or the next free port) on one where another program holds 443.
 Re-running `install` is safe: it keeps `.env` and only completes it.
 
 ### Trust the certificate (once)
 
 Caddy signs the site's certificate with a local authority of its own. Browsers warn until that
-authority is trusted (behind the shared Caddy, the authority to trust is CamHub's instead):
+authority is trusted (behind the socle, the authority to trust is the socle's instead, once for
+every app: `~/mac_socle/bin/socle ca`):
 
 ```bash
 ~/phoresis/scripts/mac/phoresis.sh trust
@@ -108,10 +123,10 @@ authority is trusted (behind the shared Caddy, the authority to trust is CamHub'
 prints the `sudo security add-trusted-cert ...` command to run on the Mac, and the path of the
 `root.crt` to copy to other computers.
 
-Behind a shared Caddy that publishes a page for new devices, the **Profile** page of Phoresis shows
+Behind the socle, or another shared Caddy that publishes a page for new devices, the **Profile** page of Phoresis shows
 a card, "Trust this Mac on a new device": the address of that page, its QR code to scan with a
 phone, and the authority's SHA-256 fingerprint to compare before trusting it. Phoresis reads two
-files next to the sites folder given to `shared-caddy use`: `../welcome.url` (one `http://` address)
+files next to the sites folder (`PHORESIS_SHARED_CADDY_DIR`): `../welcome.url` (one `http://` address)
 and `../www/ca.crt` (the authority). Without them the card is not shown.
 
 ### A Mac mini that restarts on its own
@@ -143,7 +158,8 @@ not go to sleep (`caffeinate`, effective on mains power).
   Phoresis then answers on `https://<that name>:8443` as well, with a certificate from the same
   local authority (`trust` explains how a phone or laptop trusts it). `extra-host list` and
   `extra-host remove NAME` do what they say. This has been tried with a made-up name on one Mac,
-  not yet through a real VPN.
+  not yet through a real VPN. It needs Phoresis' own Caddy: the socle's authority does not sign a
+  VPN name, and `extra-host add` then refuses it and changes nothing (see the socle, above).
 
 ## Daily commands
 
@@ -157,7 +173,7 @@ scripts/mac/phoresis.sh backup         now
 scripts/mac/phoresis.sh restore DIR    a dated folder from the backups
 scripts/mac/phoresis.sh storage status | archive | restore | verify
 scripts/mac/phoresis.sh extra-host add|remove NAME | list    one more name to answer on (VPN)
-scripts/mac/phoresis.sh shared-caddy use DIR | off | status   served by another app's Caddy
+scripts/mac/phoresis.sh shared-caddy use DIR | off | status   served by the socle's Caddy
 scripts/mac/phoresis.sh manage ...     any manage.py command
 scripts/mac/phoresis.sh uninstall      removes the services; data, database and .env stay
 ```
