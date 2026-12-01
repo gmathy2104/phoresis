@@ -202,9 +202,15 @@ Set it up once, with the disk plugged in:
 ```
 
 The second command explains the one macOS permission needed: a background service may not read an
-external disk until its program has **Full Disk Access**. Phoresis is built so that a single program
-needs it, its Python interpreter. Without it the app keeps working, reports the archive as
-unavailable, and archives nothing.
+external disk until you allow its program to access **removable volumes** (macOS asks once, the
+first time the service opens the disk; the answer is kept under Privacy & Security > Files and
+Folders). Phoresis is built so that a single program needs it, its Python interpreter. Without it
+the app keeps working, reports the archive as unavailable, and archives nothing.
+
+Do not give that Python **Full Disk Access**: it would let it read the whole Mac. macOS only demands
+it for a Time Machine volume (APFS role "Backup"), a role that cannot be removed from a volume. Put
+the archive on a volume of its own (`diskutil apfs addVolume`, which does not reformat the disk),
+never on a Time Machine volume.
 
 What happens then:
 
@@ -264,8 +270,10 @@ moves to the latest release tag after the backup.
   grey level on arm64, which changed the result on about 1 % of simulated noisy lanes (a box a few
   rows higher or lower, a centre moved by 3 px at most). The detector has not been re-validated on
   real gels on a Mac.
-- **Full Disk Access is tied to the interpreter's path.** A new Python patch version installed by uv
-  changes that path; `status` then reports that the running service cannot use the archive disk, and
-  `disk-access` prints the new path.
+- **The access to the external disk is tied to the interpreter's path.** A new Python patch version
+  installed by uv changes that path; macOS then asks again, `status` reports that the running
+  service cannot use the archive disk until you answer, and `disk-access` prints the new path.
+  That interpreter is uv's, shared by every project of this Mac that uses the same Python version:
+  the permission covers them too.
 - **`phoresis.local` is announced by this Mac** (mDNS). Windows computers without Bonjour may need
   the Mac's IP address in their hosts file.

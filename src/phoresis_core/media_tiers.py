@@ -95,7 +95,7 @@ def archive_state() -> ArchiveState:
         return ArchiveState(
             OFFLINE,
             root,
-            f"macOS denies access to {volume or root}: give Full Disk Access to Phoresis' Python "
+            f"macOS denies access to {volume or root}: allow Phoresis' Python to read removable volumes "
             "(scripts/mac/phoresis.sh disk-access)",
         )
     except OSError:

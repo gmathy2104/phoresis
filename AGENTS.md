@@ -237,11 +237,12 @@ path. Rules learned while building it:
 - **Never create a folder on a disk that is not there.** A path under `/Volumes/<disk>` lands on the
   system disk when the disk is unplugged. The media archive requires its marker file and a mounted
   volume (`phoresis_core/media_tiers.py`); the backup checks the mount before `mkdir`.
-- **External disks need Full Disk Access, for one program only**: the venv's real Python (a
-  uv-managed interpreter, not Homebrew's). Keep it that way: Caddy never opens the archive disk
-  (Django serves archived media), and the nightly job is started THROUGH that Python so bash, rsync
-  and pg_dump run as its children. A launchd agent whose program is `/bin/bash` gets
-  "Operation not permitted" on `/Volumes/<disk>`.
+- **External disks need the "removable volumes" permission, for one program only**: the venv's
+  real Python (a uv-managed interpreter, not Homebrew's). Keep it that way: Caddy never opens the
+  archive disk (Django serves archived media), and the nightly job is started THROUGH that Python
+  so bash, rsync and pg_dump run as its children. A launchd agent whose program is `/bin/bash` gets
+  "Operation not permitted" on `/Volumes/<disk>`. Never ask for Full Disk Access: macOS demands it
+  only on a Time Machine volume (role "Backup"), and it would open the whole Mac to that Python.
 - **Use the `pg_dump` of the server's major version** (`pg_tool`): several PostgreSQL versions are
   installed side by side on the Mac, and the one on PATH may be older than the server.
 - **Do not install the real services from a git worktree**, and do not load them on the user's
