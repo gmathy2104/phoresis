@@ -58,7 +58,8 @@ Three protections, on every install (Windows / Docker and Mac):
   Counted per (account, address), never per address alone: behind Docker Desktop every browser has
   the gateway's address. Email or username, any case, land on the same counter
   (`security.axes_username`); the address is the one Caddy appended to `X-Forwarded-For`
-  (`security.client_ip`). Tuning: `PHORESIS_LOGIN_FAILURE_LIMIT`, `PHORESIS_LOGIN_COOLOFF_MINUTES`.
+  (`security.client_ip`; on the Mac's public site, the address Cloudflare gives, see
+  `docs/INSTALL-MAC.md`). Tuning: `PHORESIS_LOGIN_FAILURE_LIMIT`, `PHORESIS_LOGIN_COOLOFF_MINUTES`.
   Lift a lockout: `manage.py axes_reset_username <username>` (or `axes_reset` for all).
 - **Two-factor** (django-otp): a 6-digit code from an authenticator app (TOTP), plus 10 one-time
   backup codes. Anyone turns it on from the profile page. `PHORESIS_REQUIRE_2FA` says who must:
