@@ -224,6 +224,14 @@ path. Rules learned while building it:
   refuses a name outside the local network. Try such a change against a stand-in
   (`PHORESIS_SOCLE_DIR` pointing at a folder with a `bin/socle` that records its calls), never
   against the socle of the Mac.
+- **The public site (`PHORESIS_PUBLIC_HOSTNAME`, `public-host`) is the same `site_block`**, written
+  a second time in the socle's file as `http://<name>:<the socle's public port>` with
+  `import public_site`, for a tunnel that runs on the Mac. Only that block reads
+  `CF-Connecting-IP`, and it must hand it to Django (as `X-Forwarded-For`, with
+  `X-Forwarded-Proto https`) in every `reverse_proxy` and in the `forward_auth`: a new upstream in
+  `site_block` takes the `tunnel` lines too (`src/phoresis_core/tests/test_mac_public_site.py`
+  counts them). The local block never reads that header, and the public name never goes to
+  `socle add --names` nor to `PHORESIS_EXTRA_HOSTNAMES`: the socle's authority is local.
 - **PostgreSQL's tools are not on the PATH** of a Mac where Homebrew alone installed
   `postgresql@18` (keg-only: only `psql-18` is linked). `postgres_on_path` adds the formula's `bin`
   folder; do not test `command -v psql` to decide that PostgreSQL is missing.
