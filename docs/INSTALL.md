@@ -138,8 +138,8 @@ After Docker and Postgres are confirmed, the installer walks you through the `.e
 
 You will be asked for:
 
-- **Admin email + password** — the Django superuser: it uses the whole app and creates other accounts under `/admin/`. Store this somewhere safe; it's not recoverable without database access.
-- **Lab user email + password** (optional) — a day-to-day account without admin rights. Press Enter at the email to skip it; the admin can create it later under `/admin/`.
+- **Admin email + password** — the Django superuser: it uses the whole app and creates other accounts from the user menu (top right) > **Users**. Store this somewhere safe; it's not recoverable without database access.
+- **Lab user email + password** (optional) — a day-to-day account without admin rights. Press Enter at the email to skip it; the admin can create it later from the user menu > **Users**.
 - **Image variant** — `cpu` (default) or `cuda` if you have an NVIDIA GPU.
 - **Media directory** — default `./_phoresis_data/media` under the install folder; pick a different drive if you expect lots of gels.
 

@@ -43,6 +43,11 @@
                 <a href="{% url 'accounts:profile' %}" class="flex items-center gap-2 px-3 py-2 text-sm hover:bg-surface-elevated">
                     {% icon "user" size=14 %} Profile
                 </a>
+                {% if request.user.is_superuser %}
+                <a href="{% url 'accounts:user_list' %}" class="flex items-center gap-2 px-3 py-2 text-sm hover:bg-surface-elevated">
+                    {% icon "users" size=14 %} Users
+                </a>
+                {% endif %}
                 <form method="post" action="{% url 'accounts:logout' %}" class="border-t border-border">
                     {% csrf_token %}
                     <button type="submit" class="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-surface-elevated">

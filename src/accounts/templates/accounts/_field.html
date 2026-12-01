@@ -1,0 +1,15 @@
+{% comment %}One form field of the account pages: a labelled input, or a tick box with its label beside it.{% endcomment %}
+{% if checkbox %}
+<div>
+    <label class="flex items-center gap-2 text-sm font-medium">{{ field }} {{ field.label }}</label>
+    {% if field.help_text %}<p class="mt-1.5 text-sm text-text-muted">{{ field.help_text }}</p>{% endif %}
+    {% for error in field.errors %}<p class="mt-1.5 text-sm text-red-700">{{ error }}</p>{% endfor %}
+</div>
+{% else %}
+<div>
+    <label for="{{ field.id_for_label }}" class="mb-1.5 block text-sm font-medium">{{ field.label }}</label>
+    {{ field }}
+    {% if field.help_text %}<p class="mt-1.5 text-sm text-text-muted">{{ field.help_text }}</p>{% endif %}
+    {% for error in field.errors %}<p class="mt-1.5 text-sm text-red-700">{{ error }}</p>{% endfor %}
+</div>
+{% endif %}

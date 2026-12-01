@@ -1,0 +1,94 @@
+{% extends 'components/app_base.html' %}
+{% load ui_components ui_icons %}
+
+{% block title %}{% if account %}{{ account }}{% else %}New user{% endif %} — Phoresis{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-2xl space-y-6">
+    <div>
+        <a href="{% url 'accounts:user_list' %}" class="inline-flex items-center gap-1 text-sm text-text-muted hover:text-text">{% icon "chevron-left" size=14 %} Users</a>
+        <h1 class="mt-1 text-2xl font-semibold">{% if account %}{{ account }}{% else %}New user{% endif %}</h1>
+        {% if account %}
+            <p class="text-sm text-text-muted">
+                Created {{ account.date_joined|date:"M j, Y" }} ·
+                {% if account.last_login %}last sign-in {{ account.last_login|date:"M j, Y H:i" }}{% else %}never signed in{% endif %}
+            </p>
+        {% endif %}
+    </div>
+
+    {% if notice %}<p class="rounded-md bg-success/10 p-3 text-sm text-success">{{ notice }}</p>{% endif %}
+
+    {% card_open hover=False %}
+    <h2 class="mb-4 text-lg font-semibold">Account</h2>
+    {% if form.non_field_errors %}
+        <div class="mb-4 rounded-md bg-red-50 p-3 text-sm text-red-700">
+            {% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
+        </div>
+    {% endif %}
+    <form method="post" class="space-y-4" novalidate>
+        {% csrf_token %}
+        <div class="grid gap-4 sm:grid-cols-2">
+            {% include "accounts/_field.html" with field=form.username %}
+            {% include "accounts/_field.html" with field=form.email %}
+            {% include "accounts/_field.html" with field=form.first_name %}
+            {% include "accounts/_field.html" with field=form.last_name %}
+        </div>
+        {% if not account %}
+            <div class="grid gap-4 border-t border-border pt-4 sm:grid-cols-2">
+                {% include "accounts/_field.html" with field=form.password1 %}
+                {% include "accounts/_field.html" with field=form.password2 %}
+            </div>
+        {% endif %}
+        <div class="space-y-4 border-t border-border pt-4">
+            {% include "accounts/_field.html" with field=form.role %}
+            {% include "accounts/_field.html" with field=form.is_superuser checkbox=True %}
+            {% include "accounts/_field.html" with field=form.is_active checkbox=True %}
+        </div>
+        <div class="flex gap-2">
+            {% if account %}{% btn "Save changes" type_="submit" %}{% else %}{% btn "Create user" type_="submit" %}{% endif %}
+            {% url 'accounts:user_list' as list_url %}
+            {% btn "Cancel" href=list_url variant="ghost" %}
+        </div>
+    </form>
+    {% card_close %}
+
+    {% if account and own %}
+        {% card_open hover=False %}
+        <h2 class="mb-2 text-lg font-semibold">Password and two-factor</h2>
+        <p class="mb-4 text-sm text-text-muted">This is your own account: both are changed from your profile, which asks for your current password.</p>
+        {% url 'accounts:profile' as profile_url %}
+        {% btn "Open my profile" href=profile_url variant="secondary" size="sm" %}
+        {% card_close %}
+    {% elif account %}
+        {% card_open hover=False %}
+        <h2 class="mb-2 text-lg font-semibold">New password</h2>
+        <p class="mb-4 text-sm text-text-muted">For someone who forgot theirs. The account is signed out everywhere; give them the new password, they can change it from their profile.</p>
+        <form method="post" action="{% url 'accounts:user_password' pk=account.pk %}" class="space-y-4" novalidate>
+            {% csrf_token %}
+            <div class="grid gap-4 sm:grid-cols-2">
+                {% include "accounts/_field.html" with field=password_form.new_password1 %}
+                {% include "accounts/_field.html" with field=password_form.new_password2 %}
+            </div>
+            {% btn "Set password" type_="submit" variant="secondary" %}
+        </form>
+        {% card_close %}
+
+        {% card_open hover=False %}
+        <div class="mb-2 flex items-center gap-3">
+            <h2 class="text-lg font-semibold">Two-factor</h2>
+            {% if two_factor_on %}{% badge "On" variant="success" %}{% else %}{% badge "Off" variant="muted" %}{% endif %}
+        </div>
+        {% if two_factor_on %}
+            <p class="mb-4 text-sm text-text-muted">For someone who lost both their phone and their backup codes. Until they set it up again, their password alone signs them in.</p>
+            <form method="post" action="{% url 'accounts:user_two_factor_reset' pk=account.pk %}"
+                  x-data @submit="confirm('Remove the authenticator app and the backup codes of {{ account.username|escapejs }}?') || $event.preventDefault()">
+                {% csrf_token %}
+                {% btn "Remove two-factor" type_="submit" variant="danger" size="sm" %}
+            </form>
+        {% else %}
+            <p class="text-sm text-text-muted">No authenticator app is set up for this account. Its owner turns two-factor on from their profile.</p>
+        {% endif %}
+        {% card_close %}
+    {% endif %}
+</div>
+{% endblock %}

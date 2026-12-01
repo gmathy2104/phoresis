@@ -10,6 +10,7 @@ User authentication, profile, and group permissions.
 - Login / logout / profile views.
 - Sign-in security: lockout after failed logins, two-factor (TOTP), password rules.
 - Theme persistence endpoint (`POST /accounts/theme/`).
+- The accounts of the install, managed by a superuser (`/accounts/users/`).
 
 ## Public surface
 
@@ -25,6 +26,28 @@ User authentication, profile, and group permissions.
 ### Management commands
 - `python manage.py seed_groups` — idempotent; re-creates the 3 groups if missing.
 - `python manage.py create_initial_users --from-env --skip-existing` — used by `entrypoint.sh` (lives in `gel_analyzer.management.commands` historically).
+
+## Managing accounts
+
+User menu (top right) > **Users**, shown to superusers only (`users.py`, `/accounts/users/`; anyone
+else gets a 403, the Admin group and staff included: these pages hand out superuser rights).
+
+- **Create** an account with its first password; **edit** its name, email, role and rights.
+- **Role** is one of the three groups, the highest one held (a role includes the lower ones). Groups
+  that are not roles are left alone.
+- **Superuser** ticks `is_superuser` and `is_staff` together (staff opens the Django admin). A staff
+  member who is not a superuser stays staff.
+- **May sign in** is `is_active`. There is no delete: a barred account keeps its gels and analyses,
+  and its open sessions end at once.
+- **New password** and **Remove two-factor** are for someone else's account (forgotten password;
+  phone and backup codes lost — same as `manage.py reset_two_factor`). One's own go through the
+  profile, which asks for the current password.
+- A superuser cannot bar or demote their own account, so one superuser who can sign in always remains.
+- The email is required and unique whatever its case: sign-in accepts it, and two accounts with one
+  email could not sign in with it.
+
+The Django admin (`/admin/`) still lists users, for what these pages do not cover (individual
+permissions, other groups).
 
 ## Sign-in security
 
@@ -65,6 +88,7 @@ Tests never lock out (`AXES_ENABLED = False` in `settings.test`); `tests/test_se
 | `models.py` | User + UserProfile |
 | `signals.py` | post_save → auto-create UserProfile |
 | `views.py` | LoginView, profile_view, theme_set_view, password change |
+| `users.py` | the accounts pages for superusers: list, create, edit, new password, two-factor reset |
 | `security.py` | who a failed login is counted against; who must use two-factor |
 | `middleware.py` | holds back a session without its second factor |
 | `two_factor.py` | setup (QR code), code at sign-in, backup codes, turn off |

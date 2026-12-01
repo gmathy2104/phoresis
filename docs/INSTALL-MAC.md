@@ -92,7 +92,7 @@ git clone https://github.com/gmathy2104/phoresis.git ~/phoresis
 ```
 
 It asks for the admin account once, and for a second account without admin rights if you want one (Enter
-skips it: the admin creates accounts in the app, under `/admin/`), then:
+skips it: the admin creates accounts in the app, from the user menu > **Users**), then:
 
 1. installs what is missing with Homebrew (`uv`, `caddy`, `redis`, `node`, `git-lfs`, PostgreSQL),
    after asking. Homebrew does not link `postgresql@18` (`psql` is not on the PATH): the script finds

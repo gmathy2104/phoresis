@@ -77,7 +77,7 @@ python manage.py create_initial_users --from-env --skip-existing
 python manage.py collectstatic --noinput  # bakes static files
 ```
 
-You don't have to run any of these by hand. Sign in with the **primary lab user** credentials you entered in step 9, or with the admin account if you skipped that user: the admin uses the whole app and creates other accounts under `/admin/`.
+You don't have to run any of these by hand. Sign in with the **primary lab user** credentials you entered in step 9, or with the admin account if you skipped that user: the admin uses the whole app and creates other accounts from the user menu (top right) > **Users**.
 
 ### 4. Daily use
 
