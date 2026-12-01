@@ -487,7 +487,7 @@ build_code() {
   title "Python environment"
   # Python 3.12 like the Docker image; --extra cpu is the Apple Silicon build of torch (MPS included).
   # A uv-managed interpreter, not Homebrew's: `brew upgrade` moves Homebrew's Python, which would break
-  # the venv and drop the Full Disk Access given to it (disk-access).
+  # the venv and drop the access to the external disk given to it (disk-access).
   (cd "$ROOT" && UV_PYTHON_PREFERENCE=only-managed uv sync --frozen --no-dev --extra cpu --python 3.12)
   ok ".venv ready"
   title "Stylesheet"
@@ -922,10 +922,14 @@ cmd_disk_access() {
   info "macOS does not let a background service read an external disk until you allow it."
   info "Phoresis needs it for ONE program, its Python interpreter:"
   printf '\n      %s\n\n' "$(python_real)"
-  info "System Settings > Privacy & Security > Full Disk Access > \"+\""
-  info "then press Cmd+Shift+G, paste the path above, Open, and switch it on."
+  info "The first time the service opens the disk, macOS asks whether \"$(basename "$(python_real)")\" may"
+  info "access files on a removable volume: answer Allow. Nothing else is needed."
+  info "Refused, or the question never came: System Settings > Privacy & Security >"
+  info "Files and Folders > $(basename "$(python_real)") > switch \"Removable Volumes\" on."
   info "Then: scripts/mac/phoresis.sh restart"
-  info "Needed again if that path changes (a new Python version after an update): status says so."
+  info "Asked again if that path changes (a new Python version after an update): status says so."
+  info "Do NOT give Full Disk Access: it would let that Python read the whole Mac. macOS only"
+  info "demands it for a Time Machine volume; put the archive on a volume of its own instead."
 }
 
 ca_cert() { printf '%s/caddy/caddy/pki/authorities/local/root.crt' "$DATA_DIR"; }
