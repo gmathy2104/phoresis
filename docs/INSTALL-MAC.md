@@ -78,6 +78,68 @@ not the socle's still works with `shared-caddy use`: the site file is written th
 Caddy's certificate and restart are then yours to handle (it must import `*.caddy` from the folder
 and offer a snippet named `shared_tls` holding its certificate).
 
+### A public name: reached from the Internet through a tunnel
+
+Phoresis can answer under a public name (`phoresis.example.org`) without opening a port on the
+router: a Cloudflare Tunnel (`cloudflared`, on the Mac) brings the requests to the socle's Caddy,
+which serves them on a local port. Nothing changes at home, and nothing changes at all while
+`PHORESIS_PUBLIC_HOSTNAME` is empty.
+
+```
+browser ── HTTPS ──> Cloudflare (public certificate, Access)
+                        │ outgoing tunnel, opened by cloudflared from the Mac
+                        v
+              cloudflared ── HTTP ──> the socle's Caddy, 127.0.0.1:8480
+                                        │ site "http://phoresis.example.org:8480"
+                                        v
+                                      Django (gunicorn, 127.0.0.1)
+```
+
+```bash
+~/phoresis/scripts/mac/phoresis.sh public-host set phoresis.example.org
+~/phoresis/scripts/mac/phoresis.sh public-host status      # or: public-host off
+```
+
+`public-host set` writes `PHORESIS_PUBLIC_HOSTNAME` in `.env`, adds the name to
+`DJANGO_ALLOWED_HOSTS` and `https://<name>` to `DJANGO_CSRF_TRUSTED_ORIGINS`, hands the site to the
+socle and restarts the web service (Django reads its hosts at start). Writing the line in `.env` by
+hand works too: `install` then applies it.
+
+- **It needs the socle**, recent enough to have a port for public sites (`socle paths` prints
+  `public_port=`; 8480, HTTP, on 127.0.0.1 only). With a Caddy of Phoresis' own, another shared
+  Caddy or an older socle, the public name is not served, the script says so, and the local site
+  is served as before.
+- **A second site in the same file, with the same rules.** `site_block` in the script writes both
+  from one text: static files, `/media/` behind the sign-in check, the proxy. The public one starts
+  with `import public_site` (the socle's snippet: `bind 127.0.0.1`) and has no certificate: the
+  socle's authority signs the local network only, so the public name is never given to it
+  (`extra-host add` refuses such a name; this is the way).
+- **The visitor's address.** On the public site Caddy only sees the tunnel (127.0.0.1, plain
+  HTTP). Every request it hands to Django, the media check (`forward_auth`) included, carries the
+  address Cloudflare writes in `CF-Connecting-IP` as `X-Forwarded-For` (what
+  `accounts.security.client_ip` counts wrong passwords against, and what the error log records),
+  and `X-Forwarded-Proto https`. Without it every visitor would be 127.0.0.1. The local site never
+  reads `CF-Connecting-IP`: on port 443 any device of the network could write it. On both sites a
+  forwarding header sent by the client is discarded.
+- **The name is checked**: lower-cased; letters, digits, dots and dashes; no `https://`, no port,
+  no address, not a `.local` name. A refused name is said and ignored.
+- **At Cloudflare, in this order:** the Access application for the name FIRST (who may enter),
+  then the tunnel's route `phoresis.example.org` -> `http://127.0.0.1:8480`. A name published
+  without Access is open to the whole Internet; Phoresis' own sign-in and two-factor come after.
+- **Uploads over 100 MB do not pass**: Cloudflare refuses a request body larger than 100 MB (free,
+  Pro and Business plans alike). Phoresis accepts a gel image up to 100 MB, plus the form around
+  it: through the public name the largest images (roughly 95 MB and more) are refused by Cloudflare
+  with a 413 before Phoresis sees them. Upload those from the local network.
+- `PHORESIS_HOSTNAME` stays the name of the house: the certificate, the page for new devices and
+  mDNS do not go through the public name.
+
+Checked on 2026-12-01 against the socle's own code on a throw-away folder and test ports, with a
+stand-in for Django that returns the headers it received: the public site passes the address of
+`CF-Connecting-IP` (IPv4 and IPv6) and `https` to the proxy, to the media check and to the archive
+fallback; a client's own `X-Forwarded-For`, `X-Real-IP` and `X-Forwarded-Proto` are overwritten;
+the local site ignores a forged `CF-Connecting-IP`; the public port refuses a connection from the
+network; a name no app declared gets 404. Not yet tried through a real tunnel.
+
 ## Install
 
 Clone outside Documents, Desktop and Downloads (macOS keeps background services out of them), for
@@ -160,6 +222,7 @@ not go to sleep (`caffeinate`, effective on mains power).
   `extra-host remove NAME` do what they say. This has been tried with a made-up name on one Mac,
   not yet through a real VPN. It needs Phoresis' own Caddy: the socle's authority does not sign a
   VPN name, and `extra-host add` then refuses it and changes nothing (see the socle, above).
+  Behind the socle, the way from outside is a public name through a tunnel (above).
 
 ## Daily commands
 
@@ -174,6 +237,7 @@ scripts/mac/phoresis.sh restore DIR    a dated folder from the backups
 scripts/mac/phoresis.sh storage status | archive | restore | verify
 scripts/mac/phoresis.sh extra-host add|remove NAME | list    one more name to answer on (VPN)
 scripts/mac/phoresis.sh shared-caddy use DIR | off | status   served by the socle's Caddy
+scripts/mac/phoresis.sh public-host set NAME | off | status   a public name, through a tunnel
 scripts/mac/phoresis.sh manage ...     any manage.py command
 scripts/mac/phoresis.sh uninstall      removes the services; data, database and .env stay
 ```

@@ -13,6 +13,7 @@
 #   scripts/mac/phoresis.sh archive-disk PATH   use PATH (a folder on an external disk) as the media archive
 #   scripts/mac/phoresis.sh extra-host add|remove NAME   one more name to answer on (a VPN name); extra-host list
 #   scripts/mac/phoresis.sh shared-caddy use DIR [PORT] | off | status   be served by the socle's Caddy (no port in the URL; install does it)
+#   scripts/mac/phoresis.sh public-host set NAME | off | status   a public name, reached from the Internet through a tunnel (needs the socle)
 #   scripts/mac/phoresis.sh storage ...    manage.py media_storage (status, archive, restore, verify)
 #   scripts/mac/phoresis.sh manage ...     any manage.py command, with the service's environment
 #   scripts/mac/phoresis.sh trust          how to make this Mac (and others) trust the HTTPS certificate
@@ -146,12 +147,58 @@ origin_of() { # https://NAME, with the port when it is not 443
   if [ "$HTTPS_PORT" = 443 ]; then printf 'https://%s' "$1"; else printf 'https://%s:%s' "$1" "$HTTPS_PORT"; fi
 }
 
+# The public name (PHORESIS_PUBLIC_HOSTNAME, docs/INSTALL-MAC.md): Phoresis reached from the Internet
+# through a tunnel (cloudflared) that runs on this Mac and calls the socle's Caddy on a local port.
+# Never one of the names above: the socle's authority signs the local network only, and the tunnel's
+# service holds the public certificate.
+public_name_ok() { # public_name_ok NAME : a plain public name (no scheme, no port, no address, not .local)
+  case "$1" in
+    '' | *[!a-z0-9.-]* | .* | -* | *. | *- | *..* | *.-* | *-.* | *.local) return 1 ;;
+    *.*) ;;
+    *) return 1 ;;
+  esac
+  case "$1" in *[!0-9.]*) ;; *) return 1 ;; esac
+  local name
+  for name in $(all_hostnames); do
+    [ "$name" != "$1" ] || return 1
+  done
+}
+
+public_name() { # the public name when Phoresis can answer on it (a valid name, behind the socle), else nothing
+  if public_name_ok "$PUBLIC_NAME" && via_socle; then printf '%s' "$PUBLIC_NAME"; fi
+}
+
+public_site_port() { # sets PUBLIC_PORT: the socle's port for public sites, empty (and said) when ours cannot be served
+  PUBLIC_PORT=""
+  [ -n "$PUBLIC_NAME" ] || return 0
+  if ! public_name_ok "$PUBLIC_NAME"; then
+    warn "PHORESIS_PUBLIC_HOSTNAME refused ($PUBLIC_NAME): a plain public name is expected (phoresis.example.org), without https://, without a port, not a .local name. Phoresis is served on the local network only."
+    return 0
+  fi
+  if ! via_socle; then
+    warn "PHORESIS_PUBLIC_HOSTNAME needs the socle (scripts/mac/phoresis.sh shared-caddy use $SOCLE_HOME/var/sites): $PUBLIC_NAME is not served"
+    return 0
+  fi
+  local port
+  port="$(socle paths 2>/dev/null | sed -n 's/^public_port=//p' | head -1)" || true
+  case "$port" in
+    '' | *[!0-9]*) warn "This socle has no port for public sites (update $SOCLE_HOME): $PUBLIC_NAME is not served, the local site is" ;;
+    *) PUBLIC_PORT="$port" ;;
+  esac
+}
+
 write_host_settings() { # DJANGO_ALLOWED_HOSTS and DJANGO_CSRF_TRUSTED_ORIGINS, from the names and the port
   local name hosts="" origins=""
   for name in $(all_hostnames); do
     hosts="$hosts${hosts:+,}$name"
     origins="$origins${origins:+,}$(origin_of "$name")"
   done
+  # The public name: browsers reach it on Cloudflare's port 443, whatever ours is.
+  name="$(public_name)"
+  if [ -n "$name" ]; then
+    hosts="$hosts,$name"
+    origins="$origins,https://$name"
+  fi
   env_set DJANGO_ALLOWED_HOSTS "$hosts,127.0.0.1"
   env_set DJANGO_CSRF_TRUSTED_ORIGINS "$origins"
 }
@@ -177,6 +224,7 @@ derive() { # paths and ports every command needs; .env wins when it sets them
   # Set: no Caddy of our own, our site is a file in that folder, read by another app's Caddy.
   SHARED_DIR="${PHORESIS_SHARED_CADDY_DIR:-}"
   SOCLE_HOME="${PHORESIS_SOCLE_DIR:-$HOME/mac_socle}"
+  PUBLIC_NAME="$(printf '%s' "${PHORESIS_PUBLIC_HOSTNAME:-}" | tr 'A-Z' 'a-z' | tr -d '[:space:]')"
   if shared_caddy; then SERVICES="redis web worker beat mdns"; else SERVICES="redis web worker beat caddy mdns"; fi
   ALL_AGENTS="$SERVICES nightly"
   if [ "$HTTPS_PORT" = 443 ]; then BASE_URL="https://$HOSTNAME_PUBLIC"; else BASE_URL="https://$HOSTNAME_PUBLIC:$HTTPS_PORT"; fi
@@ -504,7 +552,7 @@ prepare() { # same order as docker/entrypoint.sh (AGENTS.md §7)
   "$VENV/python" manage.py seed_groups
   "$VENV/python" manage.py seed_ladder_templates
   "$VENV/python" manage.py create_initial_users --from-env --skip-existing
-  if shared_caddy; then publish_site; fi
+  if shared_caddy; then publish_site; else public_site_port; fi
   ok "Application prepared"
 }
 
@@ -872,6 +920,72 @@ cmd_extra_host() { # add or remove a name Phoresis answers to, besides PHORESIS_
   fi
 }
 
+public_host_status() { # what the Mac itself can tell: the tunnel and Cloudflare are not asked
+  public_site_port
+  [ -n "$PUBLIC_PORT" ] || return 0
+  if ! grep -q "^http://$PUBLIC_NAME:$PUBLIC_PORT {\$" "$(shared_site_file)" 2>/dev/null; then
+    warn "https://$PUBLIC_NAME (public) is not in the site the socle serves: scripts/mac/phoresis.sh public-host set $PUBLIC_NAME"
+  elif curl -fsS -o /dev/null --max-time 3 --resolve "$PUBLIC_NAME:$PUBLIC_PORT:127.0.0.1" "http://$PUBLIC_NAME:$PUBLIC_PORT/healthz/live/" 2>/dev/null; then
+    ok "https://$PUBLIC_NAME ${DIM}(public: answers the tunnel on 127.0.0.1:$PUBLIC_PORT; the tunnel itself is not checked)${RESET}"
+  else
+    warn "https://$PUBLIC_NAME (public) does not answer on 127.0.0.1:$PUBLIC_PORT, where the tunnel calls it"
+  fi
+}
+
+cmd_public_host() { # the name Phoresis is reached under from the Internet, through a tunnel to the socle
+  local action="${1:-}" name before
+  name="$(printf '%s' "${2:-}" | tr 'A-Z' 'a-z')"
+  load_env
+  before="${PHORESIS_PUBLIC_HOSTNAME:-}"
+  case "$action" in
+    status)
+      if [ -z "$PUBLIC_NAME" ]; then
+        info "No public name: Phoresis is reached on the local network only ($BASE_URL)"
+      else
+        info "Public name: $PUBLIC_NAME"
+        public_host_status
+      fi
+      return
+      ;;
+    set)
+      public_name_ok "$name" || fail "Give a plain public name (phoresis.example.org): letters, digits, dots and dashes, without https:// or a port, not a .local name and not a name Phoresis already has"
+      via_socle || fail "A public name needs the socle: scripts/mac/phoresis.sh shared-caddy use $SOCLE_HOME/var/sites"
+      PUBLIC_NAME="$name"
+      public_site_port
+      [ -n "$PUBLIC_PORT" ] || fail "Nothing changed"
+      ;;
+    off)
+      [ -n "$before" ] || { ok "Phoresis has no public name"; return; }
+      name=""
+      ;;
+    *) fail "Usage: scripts/mac/phoresis.sh public-host set NAME   |   public-host off   |   public-host status" ;;
+  esac
+  env_set PHORESIS_PUBLIC_HOSTNAME "$name"
+  load_env
+  write_host_settings
+  load_env
+  if shared_caddy && ! (publish_site); then
+    # Refused, and nothing was restarted: .env goes back to what the running services were started with.
+    env_set PHORESIS_PUBLIC_HOSTNAME "$before"
+    load_env
+    write_host_settings
+    fail "Nothing changed: the socle serves what it served before"
+  fi
+  if loaded web; then
+    boot_out web # Django reads its allowed hosts and trusted origins at start
+    start_services
+    wait_ready
+  fi
+  if [ -n "$name" ]; then
+    ok "Phoresis now answers the tunnel as https://$name (the socle serves it on 127.0.0.1:$PUBLIC_PORT)"
+    info "At Cloudflare: the Access application for $name FIRST, then the tunnel's route"
+    info "$name -> http://127.0.0.1:$PUBLIC_PORT. A name published without Access is open to the whole Internet."
+  else
+    ok "Public name removed: Phoresis is reached on the local network only"
+    info "Remove the tunnel's route at Cloudflare too."
+  fi
+}
+
 cmd_archive_disk() {
   local path="${1:-}"
   load_env
@@ -996,6 +1110,7 @@ cmd_status() {
     warn "$BASE_URL does not answer"
     if shared_caddy; then shared_caddy_todo; fi
   fi
+  if [ -n "$PUBLIC_NAME" ]; then public_host_status; fi
   if pmset -g assertions 2>/dev/null | grep -Eq "caffeinate asserting on behalf of Process ID $(service_field web pid)([^0-9]|\$)"; then
     ok "Sleep prevented while Phoresis runs (on mains power)"
   else
@@ -1028,24 +1143,52 @@ cmd_status() {
 # ───────────────────────── launchd entry points ─────────────────────────
 perf_cores() { sysctl -n hw.perflevel0.physicalcpu 2>/dev/null || sysctl -n hw.physicalcpu; }
 
-site_block() { # site_block TLS_DIRECTIVE : the Phoresis site, for our own Caddy or a shared one
-  local site="" name media_fallback=""
-  # One site, every name it answers to: the .local one and the extra ones (a VPN name).
+local_addresses() { # one site, every name it answers to: the .local one and the extra ones (a VPN name)
+  local site="" name
   for name in $(all_hostnames); do
     site="$site${site:+, }$(origin_of "$name")"
   done
+  printf '%s' "$site"
+}
+
+# The one source of every Phoresis site: ours (tls internal), the socle's (shared_tls) and the public
+# one (public_site). Same rules for all; only the address, the first line and, with `tunnel`, what
+# Django is told about the visitor differ.
+#
+# Django takes the visitor's address from X-Forwarded-For (accounts.security.client_ip for the
+# sign-in lockout, phoresis_core.error_handling for the error log) and the scheme from
+# X-Forwarded-Proto. On a local site Caddy writes both itself, from the connection, and discards
+# what the client sent. On the public site the connection is the tunnel's (127.0.0.1, plain HTTP):
+# the visitor's address is the one Cloudflare writes in CF-Connecting-IP, and the request was HTTPS
+# up to Cloudflare. A local site never reads that header: any device of the network could write it.
+told_to_django() { # told_to_django ADDRESS INDENT : the lines that replace what Caddy saw of the connection
+  printf '\n%sheader_up X-Forwarded-For %s\n%sheader_up X-Real-IP %s\n%sheader_up X-Forwarded-Proto https' \
+    "$2" "$1" "$2" "$1" "$2"
+}
+
+site_block() { # site_block ADDRESSES FIRST_DIRECTIVE [tunnel]
+  local visitor auth_told="" fallback_told="" media_fallback="" proxy_told="
+		header_up X-Real-IP {remote_host}"
+  if [ "${3:-}" = tunnel ]; then
+    visitor='{http.request.header.CF-Connecting-IP}'
+    # Every request handed to Django says who the visitor is: the proxy, the media check, the archive.
+    proxy_told="$(told_to_django "$visitor" "		")"
+    auth_told="$(told_to_django "$visitor" "			")"
+    fallback_told=" {$(told_to_django "$visitor" "				")
+			}"
+  fi
   if [ -n "$ARCHIVE_ROOT" ]; then
     # Not on this Mac: Django reads it from the archive disk (phoresis_core.media_tiers.serve_media).
     # Caddy never opens the external disk itself, so only Python needs macOS' permission for it.
     media_fallback="
 		handle {
 			rewrite * /media{uri}
-			reverse_proxy 127.0.0.1:$WEB_PORT
+			reverse_proxy 127.0.0.1:$WEB_PORT$fallback_told
 		}"
   fi
   cat <<EOF
-$site {
-	$1
+$1 {
+	$2
 	encode gzip zstd
 
 	header {
@@ -1067,7 +1210,7 @@ $site {
 	# this Mac first, then the archive disk (phoresis_core/media_tiers.py).
 	handle_path /media/* {
 		forward_auth 127.0.0.1:$WEB_PORT {
-			uri /api/auth/media/
+			uri /api/auth/media/$auth_told
 		}
 		@here file {
 			root "$MEDIA_ROOT"
@@ -1082,8 +1225,7 @@ $site {
 		health_uri /healthz/live/
 		health_interval 10s
 		health_timeout 5s
-		health_status 200
-		header_up X-Real-IP {remote_host}
+		health_status 200$proxy_told
 	}
 }
 EOF
@@ -1105,7 +1247,7 @@ write_caddyfile() { # our own Caddy: its options, then the site with a certifica
 }
 
 EOF
-    site_block "tls internal"
+    site_block "$(local_addresses)" "tls internal"
   } >"$RUN_DIR/Caddyfile"
 }
 
@@ -1119,8 +1261,14 @@ publish_site() { # hand our site to the shared Caddy; 1 when the socle refuses i
   local file new
   file="$(shared_site_file)"
   [ -d "$SHARED_DIR" ] || fail "$SHARED_DIR not found (PHORESIS_SHARED_CADDY_DIR): scripts/mac/phoresis.sh shared-caddy off, or put it back"
+  # A public name that cannot be served never keeps the local site from being handed over.
+  public_site_port
   new="$(printf '# Written by %s (shared-caddy): edit the script, not this file.\n' "$ROOT/scripts/mac/phoresis.sh"
-    site_block "import shared_tls")"
+    site_block "$(local_addresses)" "import shared_tls"
+    if [ -n "$PUBLIC_PORT" ]; then
+      printf '\n# The public site (public-host): the same rules, for the tunnel that runs on this Mac.\n'
+      site_block "http://$PUBLIC_NAME:$PUBLIC_PORT" "import public_site" tunnel
+    fi)"
   if via_socle; then
     # The socle validates the site with the ones in place, adds our names to its certificate and
     # reloads without a cut. It does nothing when both are already there.
@@ -1130,6 +1278,9 @@ publish_site() { # hand our site to the shared Caddy; 1 when the socle refuses i
     socle add "${LABEL_PREFIX#local.}" --site "$draft" --names "$(all_hostnames | tr -s ' ' | sed -e 's/ $//' -e 's/ /,/g')" || handed=1
     rm -f "$draft"
     [ "$handed" = 0 ] || warn "The socle refused the site of Phoresis (its message is above): it serves what it served before"
+    if [ "$handed" = 0 ] && [ -n "$PUBLIC_PORT" ]; then
+      info "Public site handed to the socle: https://$PUBLIC_NAME, through the tunnel to 127.0.0.1:$PUBLIC_PORT"
+    fi
     return "$handed"
   fi
   if [ -f "$file" ] && [ "$(cat "$file")" = "$new" ]; then return 0; fi
@@ -1330,6 +1481,7 @@ case "$COMMAND" in
   archive-disk) cmd_archive_disk "$@" ;;
   extra-host) cmd_extra_host "$@" ;;
   shared-caddy) cmd_shared_caddy "$@" ;;
+  public-host) cmd_public_host "$@" ;;
   storage) cmd_manage media_storage "$@" ;;
   manage) cmd_manage "$@" ;;
   trust) cmd_trust ;;
