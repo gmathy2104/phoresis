@@ -556,6 +556,16 @@ prepare() { # same order as docker/entrypoint.sh (AGENTS.md §7)
   ok "Application prepared"
 }
 
+# The commit the running install was built from. `update` used to compare the commit before and
+# after its own pull: code that reached this folder another way (a merge made here, a pull by hand)
+# was then "already up to date", never built, and served with the static files of the commit before.
+deployed_file() { printf '%s/deployed-rev' "$RUN_DIR"; }
+deployed_rev() { cat "$(deployed_file)" 2>/dev/null || true; }
+mark_deployed() {
+  mkdir -p "$RUN_DIR"
+  git -C "$ROOT" rev-parse HEAD >"$(deployed_file)" 2>/dev/null || rm -f "$(deployed_file)"
+}
+
 # ───────────────────────── commands ─────────────────────────
 cmd_install() {
   ASSUME_YES=0
@@ -678,6 +688,7 @@ cmd_install() {
   for name in $ALL_AGENTS; do write_plist "$name"; done
   start_services
   ok "launchd agents loaded: start now and at every login"
+  mark_deployed
   wait_ready
 
   title "Done"
@@ -745,8 +756,7 @@ cmd_update() {
   title "Updating Phoresis"
   cd "$ROOT"
   [ -z "$(git status --porcelain --untracked-files=no)" ] || fail "Local changes in $ROOT: commit or discard them first"
-  local before after
-  before="$(git rev-parse HEAD)"
+  local after
   if [ "$release" = 1 ]; then
     git fetch --tags --quiet origin
     local tag
@@ -758,7 +768,8 @@ cmd_update() {
     git pull --ff-only --quiet
   fi
   after="$(git rev-parse HEAD)"
-  if [ "$before" = "$after" ] && [ "${PHORESIS_FORCE_UPDATE:-0}" != 1 ]; then
+  # Against what is installed, not against the commit before the pull (see deployed_rev).
+  if [ "$after" = "$(deployed_rev)" ] && [ "${PHORESIS_FORCE_UPDATE:-0}" != 1 ]; then
     ok "Already up to date ($(git describe --tags --always))"
     return 0
   fi
@@ -768,6 +779,7 @@ cmd_update() {
   stop_services
   prepare
   start_services
+  mark_deployed
   wait_ready
   ok "Updated to $(git describe --tags --always)"
 }
@@ -1102,9 +1114,19 @@ cmd_status() {
   fi
   if loaded nightly; then ok "nightly  02:30 backup, log rotation"; else warn "nightly  not loaded"; fi
 
+  local head_rev
+  head_rev="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || true)"
+  if [ -n "$head_rev" ] && [ "$head_rev" != "$(deployed_rev)" ]; then
+    warn "code     this folder is not at the commit that was installed: scripts/mac/phoresis.sh update"
+  fi
+
   title "Access"
   if curl -fsS -o /dev/null --max-time 3 "http://127.0.0.1:$WEB_PORT/healthz/live/" 2>/dev/null; then
     ok "Django answers on 127.0.0.1:$WEB_PORT"
+    # A whole page, with its static files: the health check passes without them.
+    if ! curl -fsS -o /dev/null --max-time 5 -H "Host: $HOSTNAME_PUBLIC" "http://127.0.0.1:$WEB_PORT/welcome/" 2>/dev/null; then
+      warn "The welcome page fails (scripts/mac/phoresis.sh logs web). After new code: scripts/mac/phoresis.sh update"
+    fi
   else
     warn "Django does not answer on 127.0.0.1:$WEB_PORT"
   fi
