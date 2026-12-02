@@ -8,10 +8,10 @@ from accounts.tests.factories import UserFactory
 
 
 @pytest.mark.django_db
-def test_home_redirects_anonymous_to_login(client) -> None:
+def test_home_sends_anonymous_to_the_welcome_page(client) -> None:
     response = client.get(reverse("dashboard:home"))
     assert response.status_code == 302
-    assert reverse("accounts:login") in response.url
+    assert response.url == reverse("dashboard:welcome")
 
 
 @pytest.mark.django_db

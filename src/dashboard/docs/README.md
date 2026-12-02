@@ -11,14 +11,19 @@ Single home view (`/`) showing:
 
 ## Public surface
 
-- `dashboard:home` — `/` (login required).
+- `dashboard:home` — `/` (signed in; an anonymous visitor is sent to the welcome page).
+- `dashboard:welcome` — `/welcome/`, the one page open without signing in. It draws a gel computed in
+  `welcome.py` (a seeded ladder and textbook proteins, placed by the log-MW relation), never an uploaded image;
+  the counts and the links into the pages are for a signed-in account.
 - `services.get_kpis()` and `services.get_recent_gels(limit=6)` are reusable from any app that wants the same aggregates.
 
 ## Key files
 
 | File | Purpose |
 |---|---|
-| `views.py` | home_view |
+| `views.py` | home_view, welcome_view |
+| `welcome.py` | the drawn gel of the welcome page: lanes, profiles, standard curve, shares |
+| `templates/dashboard/welcome.html`, `static/dashboard/{css/welcome.css,js/welcome.js}` | the welcome page (prefix `.wel-`, plain CSS on the design tokens, no Tailwind class) |
 | `services.py` | get_kpis(), get_recent_gels() |
 | `templates/dashboard/home.html` | KPI grid + recent gels |
 | `nav.py` | Dashboard registration in nav_registry (Management group, shortcut `D`) |
