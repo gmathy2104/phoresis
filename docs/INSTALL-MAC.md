@@ -245,6 +245,11 @@ scripts/mac/phoresis.sh uninstall      removes the services; data, database and 
 A service that stops is restarted by launchd. An automatic restart never migrates the database:
 only `install`, `restart` and `update` do.
 
+`update` compares this folder with the commit it last built, not with the commit before its pull: code
+that arrived another way (a merge made in this folder, a `git pull` by hand) is built at the next
+`update`. Until then `status` says the folder is not at the installed commit, and checks that the
+welcome page renders, which the health check alone does not prove.
+
 ## Storage: the Mac's disk and an external disk
 
 Gel originals are large and are kept for years; the Mac's internal disk is small and shared. Phoresis

@@ -242,6 +242,10 @@ path. Rules learned while building it:
   `${var,,}`), and every path may contain spaces (`~/Library/Application Support`, `/Volumes/My Disk`).
 - **An automatic restart never migrates.** Only `install`, `restart` and `update` run
   migrate / collectstatic / seeds (same order as section 7).
+- **`update` compares HEAD with the installed commit** (`deployed-rev` in the run folder, written by
+  `install` and `update`), never with the commit before its own pull. A merge made in the install's
+  folder was once "already up to date": the next start served new templates with the old static
+  files, and the one page open to everyone answered 500 while `/healthz/` said 200.
 - **Never create a folder on a disk that is not there.** A path under `/Volumes/<disk>` lands on the
   system disk when the disk is unplugged. The media archive requires its marker file and a mounted
   volume (`phoresis_core/media_tiers.py`); the backup checks the mount before `mkdir`.
