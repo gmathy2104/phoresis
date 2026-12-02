@@ -1,0 +1,341 @@
+{% extends 'components/base.html' %}
+{% load static ui_icons %}
+{% comment %}
+The welcome page, open without signing in (views.welcome_view, dashboard/welcome.py). Prefix .wel-
+(dashboard/css/welcome.css); dashboard/js/welcome.js moves from lane to lane and reveals the sections.
+
+What an anonymous visitor reads is a drawn gel only (`gel`): no uploaded image, no count. The counts, the
+links into the pages and the sign-out are for a signed-in account alone (`signed_in`).
+{% endcomment %}
+
+{% block title %}Phoresis · gels and blots, read band by band{% endblock %}
+
+{% block head %}
+<meta name="description" content="Phoresis: gel and blot image analysis. SDS-PAGE, western blot, dot blot. Lanes, bands, molecular weights, densitometry.">
+<link rel="stylesheet" href="{% static 'dashboard/css/welcome.css' %}">
+{% endblock %}
+
+{% block body %}
+<div class="wel">
+  <header class="wel-bar">
+    <a class="wel-mark" href="{% url 'dashboard:welcome' %}">
+      <img src="{% static 'phoresis_ui/icons/phoresis.svg' %}" alt="" width="28" height="28">
+      <span>Phoresis</span>
+    </a>
+    <nav class="wel-nav" aria-label="On this page">
+      <a href="#flow">How it works</a>
+      <a href="#workbench">The workbench</a>
+      <a href="#assays">Gels and blots</a>
+    </nav>
+    <div class="wel-bar-right">
+      <div class="wel-theme" x-data role="group" aria-label="Theme">
+        <button type="button" :class="$store.theme.user === 'light' && 'is-on'" @click="$store.theme.set('light')" aria-label="Light mode">{% icon "sun" size=15 %}</button>
+        <button type="button" :class="$store.theme.user === 'auto' && 'is-on'" @click="$store.theme.set('auto')" aria-label="Follow the system">{% icon "monitor" size=15 %}</button>
+        <button type="button" :class="$store.theme.user === 'dark' && 'is-on'" @click="$store.theme.set('dark')" aria-label="Dark mode">{% icon "moon" size=15 %}</button>
+      </div>
+      {% if signed_in %}
+      <a class="wel-btn wel-btn--primary wel-btn--bar" href="{% url 'dashboard:home' %}">Open the dashboard<i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+      <form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}<button type="submit" class="wel-btn wel-btn--bar wel-signout"><i class="bi bi-box-arrow-right" aria-hidden="true"></i><span>Sign out</span></button></form>
+      {% else %}
+      <a class="wel-btn wel-btn--primary wel-btn--bar" href="{% url 'accounts:login' %}"><i class="bi bi-box-arrow-in-right" aria-hidden="true"></i>Sign in</a>
+      {% endif %}
+    </div>
+  </header>
+
+  <main>
+    {# ── Hero ── #}
+    <section class="wel-hero" aria-labelledby="wel-title">
+      <div class="wel-glow" aria-hidden="true"><span></span><span></span><span></span></div>
+      {# Lanes running down the whole hero, a band or two in each. Decoration. #}
+      <div class="wel-field" aria-hidden="true">{% for i in "0123456789abcdefghij" %}<span style="--i: {{ forloop.counter0 }}"></span>{% endfor %}</div>
+
+      <div class="wel-hero-in">
+        <div class="wel-hero-copy">
+          {% if signed_in %}
+          <p class="wel-eyebrow"><span class="wel-eyebrow-dot" aria-hidden="true"></span>Welcome back{% if user.first_name %}, {{ user.first_name }}{% endif %}</p>
+          {% else %}
+          <p class="wel-eyebrow"><span class="wel-eyebrow-dot" aria-hidden="true"></span>SDS-PAGE · Western blot · Dot blot</p>
+          {% endif %}
+          <h1 id="wel-title" class="wel-h1">Every gel,<br><span class="wel-grad">read band by band.</span></h1>
+          <p class="wel-lead">Give Phoresis the image of a gel or a blot. It finds the lanes and their bands, reads
+            molecular weights off the ladder, measures every band on its lane's profile, and writes the report.</p>
+          <div class="wel-ctas">
+            {% if signed_in %}
+            <a class="wel-btn wel-btn--primary" href="{% url 'dashboard:home' %}">Open the dashboard<i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+            <a class="wel-btn" href="{% url 'gel_analyzer:image_upload' %}"><i class="bi bi-upload" aria-hidden="true"></i>Upload a gel</a>
+            {% else %}
+            <a class="wel-btn wel-btn--primary" href="{% url 'accounts:login' %}">Sign in<i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+            <a class="wel-btn" href="#flow">See how it works<i class="bi bi-arrow-down" aria-hidden="true"></i></a>
+            {% endif %}
+          </div>
+        </div>
+
+        {# The drawn gel: a ladder and six lanes, and the profile of the lane in focus #}
+        <figure class="wel-card" aria-labelledby="wel-card-cap" data-wel-gel>
+          <div class="wel-card-head">
+            <span class="wel-card-title"><b>A drawn gel</b> {{ gel.ladder.heaviest }} to {{ gel.ladder.lightest }} kDa</span>
+            <span class="wel-lane-pills" aria-hidden="true">{% for lane in gel.lanes %}{% if not lane.is_ladder %}<span class="wel-pill{% if lane.first %} is-on{% endif %}" data-wel-lane="{{ lane.number }}">Lane {{ lane.tag }} · {{ lane.label }}</span>{% endif %}{% endfor %}</span>
+          </div>
+
+          <svg class="wel-gel" viewBox="0 0 {{ gel.svg.width }} {{ gel.svg.height }}" role="img" aria-label="A drawn gel: a ladder of ten bands and six sample lanes, with the intensity profile of one lane beside it">
+            <defs>
+              <linearGradient id="wel-slab" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#101a33"/><stop offset="1" stop-color="#070b18"/></linearGradient>
+              <linearGradient id="wel-trace" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#a855f7" stop-opacity="0"/><stop offset="1" stop-color="#ec4899" stop-opacity=".5"/></linearGradient>
+              <filter id="wel-bloom" x="-30%" y="-200%" width="160%" height="500%"><feGaussianBlur stdDeviation="3"/></filter>
+            </defs>
+
+            <rect class="wel-slab" x="{{ gel.slab.x }}" y="{{ gel.slab.y }}" width="{{ gel.slab.width }}" height="{{ gel.slab.height }}" rx="10" fill="url(#wel-slab)"/>
+            <line class="wel-front" x1="{{ gel.slab.x|add:8 }}" x2="{{ gel.slab.x|add:gel.slab.width|add:-8 }}" y1="{{ gel.run.bottom }}" y2="{{ gel.run.bottom }}"/>
+
+            {# The ladder's weights, left of the slab #}
+            <g class="wel-weights">{% for band in gel.ladder.bands %}<text x="{{ gel.slab.x|add:-6 }}" y="{{ band.cy }}" dy="3.5"{% if band.reference %} class="is-ref"{% endif %}>{{ band.mw_label }}</text>{% endfor %}</g>
+
+            {% for lane in gel.lanes %}
+            <g class="wel-lane{% if lane.is_ladder %} wel-lane--ladder{% endif %}{% if lane.first %} is-on{% endif %}" data-wel-lane="{{ lane.number }}">
+              <rect class="wel-lane-bg" x="{{ lane.x }}" y="{{ gel.well.y }}" width="{{ gel.lane_width }}" height="{{ gel.run.bottom|add:-14 }}" rx="5"/>
+              <rect class="wel-well" x="{{ lane.x|add:5 }}" y="{{ gel.well.y }}" width="{{ gel.lane_width|add:-10 }}" height="{{ gel.well.height }}" rx="2"/>
+              <text class="wel-lane-tag" x="{{ lane.cx }}" y="{{ gel.well.y|add:9 }}">{{ lane.tag }}</text>
+              {% for band in lane.bands %}
+              <g class="wel-band{% if band.reference %} is-ref{% endif %}" style="--travel: -{{ band.travel }}px; --o: {{ band.opacity }}">
+                <rect class="wel-band-bloom" x="{{ lane.x|add:3 }}" y="{{ band.y }}" width="{{ gel.lane_width|add:-6 }}" height="{{ gel.band_height }}" rx="3" filter="url(#wel-bloom)"/>
+                <rect class="wel-band-core" x="{{ lane.x|add:3 }}" y="{{ band.y }}" width="{{ gel.lane_width|add:-6 }}" height="{{ gel.band_height }}" rx="3"/>
+              </g>
+              {% endfor %}
+              {% if not lane.is_ladder %}<rect class="wel-lane-hit" x="{{ lane.x|add:-5 }}" y="{{ gel.slab.y }}" width="{{ gel.lane_width|add:10 }}" height="{{ gel.slab.height }}"/>{% endif %}
+            </g>
+            {% endfor %}
+
+            {# The profile of the lane in focus: the run goes down, the intensity to the right #}
+            <line class="wel-trace-axis" x1="{{ gel.trace.x }}" x2="{{ gel.trace.x }}" y1="{{ gel.run.top }}" y2="{{ gel.run.bottom }}"/>
+            {% for lane in gel.lanes %}{% if not lane.is_ladder %}
+            <g class="wel-trace{% if lane.first %} is-on{% endif %}" data-wel-lane="{{ lane.number }}">
+              <path d="{{ lane.trace.area }}" fill="url(#wel-trace)"/>
+              <path class="wel-trace-line" d="{{ lane.trace.line }}"/>
+              {% for band in lane.bands %}<text class="wel-trace-mw" x="{{ gel.trace.x|add:gel.trace.width }}" y="{{ band.cy }}" dy="-11">{{ band.mw_label }} kDa</text>{% endfor %}
+            </g>
+            {% endif %}{% endfor %}
+          </svg>
+
+          {# What the lane in focus reads #}
+          <div class="wel-readouts">
+            {% for lane in gel.lanes %}{% if not lane.is_ladder %}
+            <ul class="wel-readout{% if lane.first %} is-on{% endif %}" data-wel-lane="{{ lane.number }}">
+              {% for band in lane.bands %}<li><b>{{ band.name }}</b><span>{{ band.mw_label }} kDa</span><span>Rf {{ band.rf_label }}</span><span class="wel-share">{{ band.share }} %</span></li>{% endfor %}
+            </ul>
+            {% endif %}{% endfor %}
+          </div>
+
+          <figcaption id="wel-card-cap" class="wel-card-cap">
+            <b>Drawn, not photographed.</b> Each band sits where the log of its molecular weight puts it, the
+            relation a calibration fits on the ladder. Pick a lane to read its profile.
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    {# ── This install (signed in) or what Phoresis is (anyone) ── #}
+    <section class="wel-strip" aria-label="{% if signed_in %}This install today{% else %}At a glance{% endif %}">
+      {% if signed_in %}
+      <a class="wel-stat" href="{% url 'gel_analyzer:image_list' %}"><span class="wel-stat-v">{{ kpis.total_gels }}</span><span class="wel-stat-l">gel{{ kpis.total_gels|pluralize }}</span></a>
+      <a class="wel-stat" href="{% url 'gel_analyzer:analysis_list' %}"><span class="wel-stat-v">{{ kpis.total_analyses }}</span><span class="wel-stat-l">analys{{ kpis.total_analyses|pluralize:"is,es" }}</span></a>
+      <a class="wel-stat" href="{% url 'gel_analyzer:analysis_list' %}"><span class="wel-stat-v">{{ kpis.pending_analyses }}</span><span class="wel-stat-l">still pending</span></a>
+      <a class="wel-stat" href="{% url 'gel_analyzer:image_list' %}"><span class="wel-stat-v">{{ kpis.recent_uploads_7d }}</span><span class="wel-stat-l">added in the last 7 days</span></a>
+      {% else %}
+      <div class="wel-fact"><i class="bi bi-cpu" aria-hidden="true"></i><span><b>Computed here</b>Lanes and bands are found on this machine and in your browser, not by a cloud service.</span></div>
+      <div class="wel-fact"><i class="bi bi-lock" aria-hidden="true"></i><span><b>Private by default</b>Every page past this one asks for a sign-in.</span></div>
+      <div class="wel-fact"><i class="bi bi-plug" aria-hidden="true"></i><span><b>No CDN</b>Every script, font and icon is served by Phoresis itself.</span></div>
+      <div class="wel-fact"><i class="bi bi-rulers" aria-hidden="true"></i><span><b>In kDa and in %</b>A weight for each band, and its share of the lane.</span></div>
+      {% endif %}
+    </section>
+
+    {# ── How it works ── #}
+    <section id="flow" class="wel-section" aria-labelledby="wel-flow-title">
+      <div class="wel-section-head">
+        <p class="wel-kicker">How it works</p>
+        <h2 id="wel-flow-title" class="wel-h2">From an image to numbers you can report</h2>
+      </div>
+      <ol class="wel-flow">
+        <li class="wel-step">
+          <span class="wel-step-n">01</span>
+          <span class="wel-step-icon"><i class="bi bi-upload" aria-hidden="true"></i></span>
+          <h3>Give it an image</h3>
+          <p>A scanner file (.gel, .scn), a TIFF, a PNG or a JPEG, and its assay: what the gel is read for.</p>
+        </li>
+        <li class="wel-step">
+          <span class="wel-step-n">02</span>
+          <span class="wel-step-icon">{% icon "lane" size=21 %}</span>
+          <h3>Lanes and bands</h3>
+          <p>The models find the lanes, then the bands of every lane. You review them on the gel, and draw or split what they missed.</p>
+        </li>
+        <li class="wel-step">
+          <span class="wel-step-n">03</span>
+          <span class="wel-step-icon">{% icon "ladder" size=21 %}</span>
+          <h3>The ladder gives the scale</h3>
+          <p>Name the ladder's template: its weights are tied to its bands, and every other band of the gel reads in kDa.</p>
+        </li>
+        <li class="wel-step">
+          <span class="wel-step-n">04</span>
+          <span class="wel-step-icon">{% icon "densitometry" size=21 %}</span>
+          <h3>Measure and report</h3>
+          <p>Each band's area on its lane's profile, a purity or a western readout, then a report in Word, Excel or PowerPoint.</p>
+        </li>
+      </ol>
+    </section>
+
+    {# ── The workbench ── #}
+    <section id="workbench" class="wel-section" aria-labelledby="wel-bench-title">
+      <div class="wel-section-head">
+        <p class="wel-kicker">The workbench</p>
+        <h2 id="wel-bench-title" class="wel-h2">Every reading of a gel, in one place</h2>
+      </div>
+      <div class="wel-bento">
+        {% if signed_in %}<a class="wel-tile wel-tile--editor" href="{% url 'gel_analyzer:image_list' %}">{% else %}<div class="wel-tile wel-tile--editor">{% endif %}
+          <span class="wel-tile-icon">{% icon "gel" size=20 %}</span>
+          <h3>Annotation editor</h3>
+          <p>Lanes as rectangles, tilted quadrilaterals or polygons; bands as boxes inside them. Every lane carries its type, its load and its sample.</p>
+          <div class="wel-editor" aria-hidden="true">
+            <svg viewBox="{{ gel.slab.x }} {{ gel.slab.y }} {{ gel.slab.width }} {{ gel.slab.height }}" preserveAspectRatio="none">
+              <rect x="{{ gel.slab.x }}" y="{{ gel.slab.y }}" width="{{ gel.slab.width }}" height="{{ gel.slab.height }}" fill="url(#wel-slab)"/>
+              {% for lane in gel.lanes %}
+              <rect class="wel-ed-lane{% if lane.is_ladder %} is-ladder{% endif %}" x="{{ lane.x|add:-2 }}" y="{{ gel.run.top|add:-6 }}" width="{{ gel.lane_width|add:4 }}" height="{{ gel.run.bottom|add:-34 }}" rx="3"/>
+              {% for band in lane.bands %}
+              <rect class="wel-ed-fill" x="{{ lane.x|add:3 }}" y="{{ band.y }}" width="{{ gel.lane_width|add:-6 }}" height="{{ gel.band_height }}" rx="3" opacity="{{ band.opacity }}"/>
+              <rect class="wel-ed-band{% if lane.is_ladder %} is-ladder{% endif %}" x="{{ lane.x|add:1 }}" y="{{ band.box_y }}" width="{{ gel.lane_width|add:-2 }}" height="{{ gel.band_height|add:4 }}" rx="2"/>
+              {% endfor %}
+              {% endfor %}
+            </svg>
+            <div class="wel-tools"><span><kbd>L</kbd>Lane</span><span><kbd>Q</kbd>Four corners</span><span><kbd>P</kbd>Polygon</span><span><kbd>B</kbd>Band</span><span><kbd>S</kbd>Split</span><span><kbd>C</kbd>MW calibration</span></div>
+          </div>
+        {% if signed_in %}</a>{% else %}</div>{% endif %}
+
+        <div class="wel-tile wel-tile--curve">
+          <span class="wel-tile-icon">{% icon "ladder" size=20 %}</span>
+          <h3>MW calibration</h3>
+          <p>One ladder or several on a gel. The weights of its template against where its bands stopped: the curve the other bands are read on.</p>
+          {% with c=gel.curve %}
+          <div class="wel-curve" aria-hidden="true">
+            <svg viewBox="0 0 {{ c.width }} {{ c.height }}">
+              <line class="wel-curve-axis" x1="{{ c.pad }}" y1="{{ c.height|add:-6 }}" x2="{{ c.width|add:-6 }}" y2="{{ c.height|add:-6 }}"/>
+              <line class="wel-curve-axis" x1="{{ c.pad|add:-10 }}" y1="6" x2="{{ c.pad|add:-10 }}" y2="{{ c.height|add:-6 }}"/>
+              <line class="wel-curve-fit" x1="{{ c.line.x1 }}" y1="{{ c.line.y1 }}" x2="{{ c.line.x2 }}" y2="{{ c.line.y2 }}"/>
+              <path class="wel-curve-read" d="M{{ c.sample.x }},{{ c.height|add:-6 }} V{{ c.sample.y }} H{{ c.pad|add:-10 }}"/>
+              {% for p in c.points %}<circle class="wel-curve-pt" cx="{{ p.x }}" cy="{{ p.y }}" r="3.4"/>{% endfor %}
+              <circle class="wel-curve-sample" cx="{{ c.sample.x }}" cy="{{ c.sample.y }}" r="5"/>
+            </svg>
+            <span class="wel-curve-cap">{{ c.sample.name }} · Rf {{ c.sample.rf|floatformat:2 }} → {{ c.sample.mw }} kDa</span>
+            <span class="wel-curve-y">log MW</span><span class="wel-curve-x">Rf</span>
+          </div>
+          {% endwith %}
+        </div>
+
+        <div class="wel-tile wel-tile--detect">
+          <span class="wel-tile-icon">{% icon "band" size=20 %}</span>
+          <h3>Band detection</h3>
+          <p>A model for the lanes, a model for the bands, run in your browser; MobileSAM tightens an outline. Nothing is saved until you accept it.</p>
+          <div class="wel-tags" aria-hidden="true"><span>Lane model</span><span>Band model</span><span>MobileSAM</span><span>ONNX Runtime</span></div>
+        </div>
+
+        {% if signed_in %}<a class="wel-tile wel-tile--densito" href="{% url 'gel_analyzer:analysis_list' %}">{% else %}<div class="wel-tile wel-tile--densito">{% endif %}
+          <span class="wel-tile-icon">{% icon "peak" size=20 %}</span>
+          <h3>Densitometry</h3>
+          <p>The lane's profile with its background removed, and each band's area under it: its share of the lane, a purity, or a western readout.</p>
+          {% with d=gel.densitometry %}
+          <div class="wel-densito" aria-hidden="true">
+            <svg viewBox="0 0 {{ d.width }} {{ d.height }}" preserveAspectRatio="none">
+              <line class="wel-densito-base" x1="0" y1="{{ d.floor }}" x2="{{ d.width }}" y2="{{ d.floor }}"/>
+              {% for peak in d.peaks %}<path d="{{ peak.area }}" fill="{{ peak.colour }}" fill-opacity=".34"/>{% endfor %}
+              <path class="wel-densito-line" d="{{ d.line }}"/>
+            </svg>
+            <ul class="wel-peaks">
+              {% for peak in d.peaks %}<li><i style="--c: {{ peak.colour }}"></i><b>{{ peak.name }}</b><span>{{ peak.mw_label }} kDa</span><span class="wel-share">{{ peak.share }} %</span></li>{% endfor %}
+            </ul>
+          </div>
+          {% endwith %}
+        {% if signed_in %}</a>{% else %}</div>{% endif %}
+
+        {% if signed_in %}<a class="wel-tile wel-tile--compare" href="{% url 'gel_analyzer:comparison_list' %}">{% else %}<div class="wel-tile wel-tile--compare">{% endif %}
+          <span class="wel-tile-icon"><i class="bi bi-layout-three-columns" aria-hidden="true"></i></span>
+          <h3>Lane comparison</h3>
+          <p>Lanes of one gel or several on a common kDa axis, their profiles overlaid, their bands matched by weight.</p>
+          <div class="wel-strips" aria-hidden="true">
+            {% for lane in gel.compared %}<div class="wel-striplane"><span class="wel-striplane-l">{{ lane.label }}</span>{% for band in lane.bands %}<i style="--rf: {{ band.rf|floatformat:3 }}; --o: {{ band.opacity }}"></i>{% endfor %}</div>{% endfor %}
+          </div>
+        {% if signed_in %}</a>{% else %}</div>{% endif %}
+
+        {% if signed_in %}<a class="wel-tile wel-tile--explore" href="{% url 'gel_analyzer:gel_dashboard' %}">{% else %}<div class="wel-tile wel-tile--explore">{% endif %}
+          <span class="wel-tile-icon"><i class="bi bi-grid-1x2" aria-hidden="true"></i></span>
+          <h3>Gel dashboard</h3>
+          <p>Pick lanes from any analysed gel and look at them together: the gel, the profiles, the purity, the bands. Nothing is changed there.</p>
+          <div class="wel-meters" aria-hidden="true">{% for band in gel.mix.bands %}<span style="--w: {{ band.share }}%"><b>{{ band.name }}</b></span>{% endfor %}</div>
+        {% if signed_in %}</a>{% else %}</div>{% endif %}
+
+        <div class="wel-tile wel-tile--report">
+          <span class="wel-tile-icon"><i class="bi bi-file-earmark-bar-graph" aria-hidden="true"></i></span>
+          <h3>Reports</h3>
+          <p>The measurements as a CSV, and the analysis or a comparison written up, figures included.</p>
+          <div class="wel-files" aria-hidden="true">
+            <span><i class="bi bi-file-earmark-word"></i>Word</span><span><i class="bi bi-file-earmark-excel"></i>Excel</span><span><i class="bi bi-file-earmark-ppt"></i>PowerPoint</span><span><i class="bi bi-filetype-csv"></i>CSV</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    {# ── Gels and blots ── #}
+    <section id="assays" class="wel-section" aria-labelledby="wel-assay-title">
+      <div class="wel-section-head">
+        <p class="wel-kicker">Gels and blots</p>
+        <h2 id="wel-assay-title" class="wel-h2">Three images, one way to read them</h2>
+        <p class="wel-section-lead">An image comes with its assay, and the assay decides what is measured on it.</p>
+      </div>
+      <div class="wel-assays">
+        <article class="wel-assay wel-assay--1">
+          <div class="wel-glyph wel-glyph--page" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+          <h3>SDS-PAGE</h3>
+          <p>Every protein of the sample, sorted by size. Read for the purity of a preparation: the band of interest as a share of its lane.</p>
+          <span class="wel-assay-reads">Reads a purity, in kDa</span>
+        </article>
+        <article class="wel-assay wel-assay--2">
+          <div class="wel-glyph wel-glyph--western" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+          <h3>Western blot</h3>
+          <p>Only what an antibody lights up. Read for one protein among many, or for the host-cell proteins left in a product.</p>
+          <span class="wel-assay-reads">Reads a western readout</span>
+        </article>
+        <article class="wel-assay wel-assay--3">
+          <div class="wel-glyph wel-glyph--dot" aria-hidden="true">{% for i in "012345678901" %}<i></i>{% endfor %}</div>
+          <h3>Dot blot</h3>
+          <p>No migration: spots on a membrane instead of bands in a lane. Kept, annotated and reported like any other image.</p>
+          <span class="wel-assay-reads">Reads spot by spot</span>
+        </article>
+      </div>
+    </section>
+
+    {# ── Last call ── #}
+    <section class="wel-final" aria-labelledby="wel-final-title">
+      <img class="wel-final-mark" src="{% static 'phoresis_ui/icons/phoresis.svg' %}" alt="" width="60" height="60">
+      <h2 id="wel-final-title" class="wel-h2">{% if signed_in %}Your gels are waiting.{% else %}Ready when you are.{% endif %}</h2>
+      <p class="wel-section-lead">{% if signed_in %}Pick up where you left off, or let a guided tour walk you through a page.{% else %}Sign in with the account your administrator gave you.{% endif %}</p>
+      <div class="wel-ctas wel-ctas--center">
+        {% if signed_in %}
+        <a class="wel-btn wel-btn--primary" href="{% url 'dashboard:home' %}">Open the dashboard<i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+        <a class="wel-btn" href="{% url 'gel_analyzer:image_upload' %}"><i class="bi bi-upload" aria-hidden="true"></i>Upload a gel</a>
+        <a class="wel-btn" href="{% url 'guided_tours:index' %}"><i class="bi bi-compass" aria-hidden="true"></i>Guided tours</a>
+        {% else %}
+        <a class="wel-btn wel-btn--primary" href="{% url 'accounts:login' %}">Sign in<i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+        {% endif %}
+      </div>
+    </section>
+  </main>
+
+  <footer class="wel-foot">
+    <span class="wel-foot-mark">Phoresis</span>
+    <span class="wel-foot-sep" aria-hidden="true"></span>
+    <span>Gels and blots, read band by band</span>
+    <span class="wel-foot-sep" aria-hidden="true"></span>
+    <span>Served by this machine, no CDN</span>
+  </footer>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'dashboard/js/welcome.js' %}" defer></script>
+{% endblock %}
