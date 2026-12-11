@@ -36,6 +36,137 @@ def comparability_message(issues: list) -> str:
     return ". ".join(COMPARABILITY_MESSAGES.get(issue, f"Unknown issue: {issue}") for issue in issues)
 
 
+def _image_url(lane):
+    """The lane's gel image through the proxy (no CORS trouble with Azure Blob Storage); None without an image."""
+    try:
+        if lane.analysis and lane.analysis.gel_image:
+            return reverse("gel_analyzer:api_image_proxy", kwargs={"pk": lane.analysis.gel_image.pk})
+    except Exception as e:
+        logger.warning(f"Error getting gel image URL for lane {lane.pk}: {e}")
+    return None
+
+
+def _profile_data(lane):
+    """The lane's intensity profile, from its LaneDensitometrySummary; None when none was computed."""
+    if hasattr(lane, "densitometry_summary") and lane.densitometry_summary:
+        try:
+            return lane.densitometry_summary.profile_data or None
+        except Exception:
+            pass
+    return None
+
+
+def _calibration(lane):
+    """
+    The analysis's MW calibration and what the page reads of it: ``(calibration, data)``, each None when missing.
+
+    Reads the prefetched ``ladder_calibrations`` (the template comes along through the callers'
+    ``analysis__ladder_calibrations__template``). No ``.select_related().first()`` here: it would drop the
+    prefetch cache and add a query per lane.
+    """
+    if not lane.analysis:
+        return None, None
+    calibration = None
+    try:
+        cached_calibrations = list(lane.analysis.ladder_calibrations.all())
+        calibration = cached_calibrations[0] if cached_calibrations else None
+        if not calibration:
+            return None, None
+        template = calibration.template
+        return calibration, {
+            "method": calibration.method,
+            "coefficients": calibration.coefficients,
+            "r_squared": float(calibration.r_squared) if calibration.r_squared else None,
+            "template_name": template.name if template else None,
+            "mw_range": (
+                {
+                    "min": (float(template.mw_range_min) if template.mw_range_min else None),
+                    "max": (float(template.mw_range_max) if template.mw_range_max else None),
+                }
+                if template
+                else None
+            ),
+        }
+    except Exception:
+        return calibration, None
+
+
+def _mw_profile(lane, profile_data, calibration):
+    """The profile with the MW of each of its positions, from ``calibration``; None when it cannot be computed."""
+    try:
+        y_positions = profile_data.get("y_positions", [])
+        intensities = profile_data.get("intensities", [])
+        lane_top = lane.y
+        lane_bottom = lane.y + lane.height
+        if not (y_positions and intensities and lane_bottom > lane_top):
+            return None
+        mw_values = []
+        for y_pos in y_positions:
+            mw = calibration.estimate_mw(int(y_pos), lane_top, lane_bottom)
+            mw_values.append(float(mw) if mw else None)
+        return {
+            "mw_values": mw_values,
+            "intensities": intensities,
+            "y_positions": y_positions,
+        }
+    except Exception:
+        return None
+
+
+def _band_item(band):
+    """A band of the lane, with its densitometry when it has one."""
+    band_data = {
+        "id": str(band.pk),
+        "band_type": band.band_type,
+        "band_type_display": (
+            band.get_band_type_display() if hasattr(band, "get_band_type_display") else band.band_type
+        ),
+        "position_y": float(band.position_y) if band.position_y else None,
+        "estimated_mw_kda": (
+            float(band.estimated_mw_kda) if hasattr(band, "estimated_mw_kda") and band.estimated_mw_kda else None
+        ),
+        "bbox": (
+            band.bbox
+            if band.bbox
+            else {
+                "x": band.bbox_x if hasattr(band, "bbox_x") else None,
+                "y": band.bbox_y if hasattr(band, "bbox_y") else None,
+                "width": band.bbox_width if hasattr(band, "bbox_width") else None,
+                "height": band.bbox_height if hasattr(band, "bbox_height") else None,
+            }
+        ),
+    }
+
+    # Add densitometry data if available (the union of what the page and the wizard used to send)
+    if hasattr(band, "densitometry") and band.densitometry:
+        densitometry = band.densitometry
+        band_data["densitometry"] = {
+            "corrected_area": float(densitometry.corrected_area) if densitometry.corrected_area else None,
+            "relative_percent_lane": (
+                float(densitometry.relative_percent_lane) if densitometry.relative_percent_lane else None
+            ),
+            "relative_percent_gel": (
+                float(densitometry.relative_percent_gel) if densitometry.relative_percent_gel else None
+            ),
+            "fit_r_squared": float(densitometry.fit_r_squared) if densitometry.fit_r_squared else None,
+            "peak_amplitude": float(densitometry.peak_amplitude) if densitometry.peak_amplitude else None,
+            "fwhm": float(densitometry.fwhm) if densitometry.fwhm else None,
+        }
+    return band_data
+
+
+def _band_items(lane):
+    """
+    The lane's bands, top to bottom.
+
+    Reads the prefetched bands (densitometry joined through ``bands__densitometry``) and sorts them in Python:
+    ``.order_by()`` on the manager would drop the cache and add a query per lane.
+    """
+    cached_bands = list(lane.bands.all())
+    cached_bands.sort(key=lambda b: b.position_y if b.position_y is not None else 0)
+    return [_band_item(band) for band in cached_bands]
+
+
 def lane_item(lane, process_sample=None):
     """
     The comparison item of ``lane``: its geometry, bands, profile, calibration and sample.
@@ -48,8 +179,6 @@ def lane_item(lane, process_sample=None):
     The id is the LANE's (``lane_<pk>``): a sample's two lanes -- reduced and non-reduced, or its
     SDS-PAGE and its anti-HCP lane -- shared ``process_sample_<pk>`` and the browser dropped the second.
     """
-    comparability_issues = []
-
     if not lane:
         return {
             "lane": None,
@@ -61,138 +190,24 @@ def lane_item(lane, process_sample=None):
             },
         }
 
-    # Get gel image URL via proxy to avoid CORS issues with Azure Blob Storage
-    image_url = None
-    gel_image = None
-
-    try:
-        if lane.analysis and lane.analysis.gel_image:
-            gel_image = lane.analysis.gel_image
-            image_url = reverse("gel_analyzer:api_image_proxy", kwargs={"pk": gel_image.pk})
-    except Exception as e:
-        logger.warning(f"Error getting gel image URL for lane {lane.pk}: {e}")
-
-    if not image_url:
-        comparability_issues.append("no_gel_image")
-
-    # Get profile data from LaneDensitometrySummary
-    profile_data = None
-    if hasattr(lane, "densitometry_summary") and lane.densitometry_summary:
-        try:
-            summary = lane.densitometry_summary
-            if summary.profile_data:
-                profile_data = summary.profile_data
-        except Exception:
-            pass
-
-    if not profile_data:
-        comparability_issues.append("no_profile")
-
-    # Get calibration data for MW estimation.
-    # Use the prefetched ladder_calibrations (template comes along via the
-    # `analysis__ladder_calibrations__template` chain set by the callers).
-    # Avoid `.select_related().first()` here — that invalidates the prefetch
-    # cache and adds an extra query per lane.
-    calibration = None
-    calibration_data = None
-    if lane.analysis:
-        try:
-            cached_calibrations = list(lane.analysis.ladder_calibrations.all())
-            calibration = cached_calibrations[0] if cached_calibrations else None
-            if calibration:
-                template = calibration.template
-                calibration_data = {
-                    "method": calibration.method,
-                    "coefficients": calibration.coefficients,
-                    "r_squared": float(calibration.r_squared) if calibration.r_squared else None,
-                    "template_name": template.name if template else None,
-                    "mw_range": (
-                        {
-                            "min": (float(template.mw_range_min) if template.mw_range_min else None),
-                            "max": (float(template.mw_range_max) if template.mw_range_max else None),
-                        }
-                        if template
-                        else None
-                    ),
-                }
-        except Exception:
-            pass
-
-    if not calibration_data:
-        comparability_issues.append("no_calibration")
-
-    # Pre-compute MW values for profile if calibration and profile data available.
-    # Reuse the `calibration` object resolved above — no extra query.
+    image_url = _image_url(lane)
+    profile_data = _profile_data(lane)
+    calibration, calibration_data = _calibration(lane)
     mw_profile_data = None
     if profile_data and calibration_data and calibration:
-        try:
-            y_positions = profile_data.get("y_positions", [])
-            intensities = profile_data.get("intensities", [])
-            lane_top = lane.y
-            lane_bottom = lane.y + lane.height
+        mw_profile_data = _mw_profile(lane, profile_data, calibration)
+    bands_data = _band_items(lane)
 
-            if y_positions and intensities and lane_bottom > lane_top:
-                mw_values = []
-                for y_pos in y_positions:
-                    mw = calibration.estimate_mw(int(y_pos), lane_top, lane_bottom)
-                    mw_values.append(float(mw) if mw else None)
-
-                mw_profile_data = {
-                    "mw_values": mw_values,
-                    "intensities": intensities,
-                    "y_positions": y_positions,
-                }
-        except Exception:
-            pass
-
-    # Use prefetched bands (densitometry joined via `bands__densitometry`
-    # prefetch chain). Sort in Python — calling `.order_by()` on the manager
-    # would discard the cache and trigger an extra query per lane.
-    bands_data = []
-    cached_bands = list(lane.bands.all())
-    cached_bands.sort(key=lambda b: b.position_y if b.position_y is not None else 0)
-    for band in cached_bands:
-        band_data = {
-            "id": str(band.pk),
-            "band_type": band.band_type,
-            "band_type_display": (
-                band.get_band_type_display() if hasattr(band, "get_band_type_display") else band.band_type
-            ),
-            "position_y": float(band.position_y) if band.position_y else None,
-            "estimated_mw_kda": (
-                float(band.estimated_mw_kda) if hasattr(band, "estimated_mw_kda") and band.estimated_mw_kda else None
-            ),
-            "bbox": (
-                band.bbox
-                if band.bbox
-                else {
-                    "x": band.bbox_x if hasattr(band, "bbox_x") else None,
-                    "y": band.bbox_y if hasattr(band, "bbox_y") else None,
-                    "width": band.bbox_width if hasattr(band, "bbox_width") else None,
-                    "height": band.bbox_height if hasattr(band, "bbox_height") else None,
-                }
-            ),
-        }
-
-        # Add densitometry data if available (the union of what the page and the wizard used to send)
-        if hasattr(band, "densitometry") and band.densitometry:
-            densitometry = band.densitometry
-            band_data["densitometry"] = {
-                "corrected_area": float(densitometry.corrected_area) if densitometry.corrected_area else None,
-                "relative_percent_lane": (
-                    float(densitometry.relative_percent_lane) if densitometry.relative_percent_lane else None
-                ),
-                "relative_percent_gel": (
-                    float(densitometry.relative_percent_gel) if densitometry.relative_percent_gel else None
-                ),
-                "fit_r_squared": float(densitometry.fit_r_squared) if densitometry.fit_r_squared else None,
-                "peak_amplitude": float(densitometry.peak_amplitude) if densitometry.peak_amplitude else None,
-                "fwhm": float(densitometry.fwhm) if densitometry.fwhm else None,
-            }
-
-        bands_data.append(band_data)
-
-    # Build comparability status - only flag critical issues (no_lane, no_gel_image)
+    # What is missing to compare this lane; only no_lane and no_gel_image are critical.
+    comparability_issues = [
+        issue
+        for issue, missing in (
+            ("no_gel_image", not image_url),
+            ("no_profile", not profile_data),
+            ("no_calibration", not calibration_data),
+        )
+        if missing
+    ]
     critical_issues = [i for i in comparability_issues if i in CRITICAL_ISSUES]
 
     # Build label based on source

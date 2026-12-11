@@ -357,3 +357,20 @@ class TestFileHandlerSCNIntegration(SimpleTestCase):
     def test_format_from_extension_scn(self):
         """_format_from_extension should map '.scn' to 'SCN'."""
         self.assertEqual(GelFileHandler._format_from_extension(".scn"), "SCN")
+
+
+class SCNScanAttributeKeyTests(SimpleTestCase):
+    """The standard key a scan attribute is stored under, from its human name or its tag."""
+
+    def test_known_names_and_tags(self):
+        key = SCNParser._scan_attribute_key
+        self.assertEqual(key("imager", "x"), "scanner_model")
+        self.assertEqual(key("", "exposure_time"), "exposure_time")
+        self.assertEqual(key("emission filter", "emission_filter"), "filter")
+        self.assertEqual(key("excitation source", "x"), "excitation_source")
+        self.assertEqual(key("imager serial number", "x"), "scanner_model")  # the first line that matches wins
+        self.assertEqual(key("flat field", "x"), "flat_field")
+        self.assertEqual(key("image date", "x"), "image_date")
+
+    def test_an_unknown_attribute_is_not_kept(self):
+        self.assertIsNone(SCNParser._scan_attribute_key("gain", "gain"))
