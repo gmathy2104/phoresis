@@ -2464,111 +2464,14 @@
                 saveBtn?.classList.add('saving');
                 this._showLoading('Saving...');
 
-                const pending = this.stateManager.pendingChanges;
-                const idMapping = { lanes: {}, bands: {} };
-
                 // Every entry leaves `pending` as soon as the server has it, and a created one leaves the backup at
                 // once: a save that fails half way (or a tab closed during it) must not make a retry or a restored
                 // backup create it twice.
-
-                // Save created lanes
-                for (const [tempId, data] of pending.lanes.created) {
-                    const result = await this.apiClient.createLane(data);
-                    idMapping.lanes[tempId] = result.id;
-                    pending.lanes.created.delete(tempId);
-                    for (const band of pending.bands.created.values()) {
-                        if (band._parentLaneId === tempId) band._parentLaneId = band.lane_id = result.id;
-                    }
-                    this.stateManager.saveToLocalStorage();
-
-                    // Update local state with real ID
-                    const lane = this.stateManager.getLane(tempId);
-                    if (lane) {
-                        lane.id = result.id;
-                        lane._isNew = false;
-                        this.stateManager.deleteLane(tempId);
-                        this.stateManager.setLane(result.id, lane);
-
-                        // Update SVG element ID
-                        const element = this.svg.findOne(`#lane-${tempId}`);
-                        if (element) element.attr('id', `lane-${result.id}`);
-                        const label = this.svg.findOne(`#lane-label-${tempId}`);
-                        if (label) label.attr('id', `lane-label-${result.id}`);
-                    }
-                    // The selection and the form shown follow the new id (a temp_ id finds no lane any more).
-                    if (this.selectedId === tempId) this.selectedId = result.id;
-                    if (this.propertiesPanel?.currentType === 'lane' && this.propertiesPanel.currentId === tempId) {
-                        this.propertiesPanel.currentId = result.id;
-                    }
-                }
-
-                // Bulk update lanes
-                if (pending.lanes.updated.size > 0) {
-                    const lanesToUpdate = Array.from(pending.lanes.updated.entries())
-                        .map(([id, data]) => ({ id, ...data }));
-                    if (lanesToUpdate.length > 0) {
-                        await this.apiClient.updateLanesBulk(lanesToUpdate);
-                    }
-                    pending.lanes.updated.clear();
-                }
-
-                // Bulk delete lanes
-                const laneIdsToDelete = Array.from(pending.lanes.deleted)
-                    .filter(id => !String(id).startsWith('temp_'));
-                if (laneIdsToDelete.length > 0) {
-                    await this.apiClient.deleteLanesBulk(laneIdsToDelete);
-                    // The server nulls the reference of a deleted lane (SET_NULL):
-                    // follow it, or the menu would keep checking a ghost.
-                    const ref = this.readout.referenceLaneId;
-                    if (ref !== null && laneIdsToDelete.some(id => Number(id) === Number(ref))) {
-                        this.readout.referenceLaneId = null;
-                        this.renderer.setReferenceLane(null);
-                    }
-                }
-                pending.lanes.deleted.clear();
-
-                // Save created bands
-                for (const [tempId, data] of pending.bands.created) {
-                    const parentLaneId = data._parentLaneId;
-                    const realLaneId = idMapping.lanes[parentLaneId] || parentLaneId;
-
-                    const result = await this.apiClient.createBand(realLaneId, data);
-                    idMapping.bands[tempId] = result.id;
-                    pending.bands.created.delete(tempId);
-                    this.stateManager.saveToLocalStorage();
-
-                    // Update local state
-                    const band = this.stateManager.getBand(tempId);
-                    if (band) {
-                        band.id = result.id;
-                        band._isNew = false;
-                        this.stateManager.deleteBand(tempId);
-                        this.stateManager.setBand(result.id, band);
-
-                        // Update SVG element ID
-                        const element = this.svg.findOne(`#band-${tempId}`);
-                        if (element) element.attr('id', `band-${result.id}`);
-                    }
-                    // The selection and the form shown follow the new id, as a lane's do above.
-                    if (this.selectedId === tempId) this.selectedId = result.id;
-                    if (this.propertiesPanel?.currentType === 'band' && this.propertiesPanel.currentId === tempId) {
-                        this.propertiesPanel.currentId = result.id;
-                    }
-                }
-
-                // Save updated bands
-                for (const [id, data] of pending.bands.updated) {
-                    await this.apiClient.updateBand(id, data);
-                    pending.bands.updated.delete(id);
-                }
-
-                // Delete bands
-                for (const id of pending.bands.deleted) {
-                    if (!String(id).startsWith('temp_')) {
-                        await this.apiClient.deleteBand(id);
-                    }
-                    pending.bands.deleted.delete(id);
-                }
+                const pending = this.stateManager.pendingChanges;
+                const savedLaneIds = await this._saveCreatedLanes(pending);
+                await this._saveLaneUpdatesAndDeletions(pending);
+                await this._saveCreatedBands(pending, savedLaneIds);
+                await this._saveBandUpdatesAndDeletions(pending);
 
                 // Mark clean
                 this.stateManager.markClean();
@@ -2591,6 +2494,110 @@
                 this._refreshStatus();
                 this._batchSaving = false;
                 this._scheduleReadingRefresh();
+            }
+        }
+
+        /**
+         * Create the lanes drawn since the last save. Returns the server id of each, by its temp id; the bands
+         * waiting to be created in one of them follow it to its new id.
+         */
+        async _saveCreatedLanes(pending) {
+            const savedLaneIds = {};
+            for (const [tempId, data] of pending.lanes.created) {
+                const result = await this.apiClient.createLane(data);
+                savedLaneIds[tempId] = result.id;
+                pending.lanes.created.delete(tempId);
+                for (const band of pending.bands.created.values()) {
+                    if (band._parentLaneId === tempId) band._parentLaneId = band.lane_id = result.id;
+                }
+                this.stateManager.saveToLocalStorage();
+                this._adoptServerId('lane', tempId, result.id);
+            }
+            return savedLaneIds;
+        }
+
+        async _saveLaneUpdatesAndDeletions(pending) {
+            if (pending.lanes.updated.size > 0) {
+                const lanesToUpdate = Array.from(pending.lanes.updated.entries())
+                    .map(([id, data]) => ({ id, ...data }));
+                if (lanesToUpdate.length > 0) {
+                    await this.apiClient.updateLanesBulk(lanesToUpdate);
+                }
+                pending.lanes.updated.clear();
+            }
+
+            // A lane deleted before it was ever saved is not on the server
+            const laneIdsToDelete = Array.from(pending.lanes.deleted)
+                .filter(id => !String(id).startsWith('temp_'));
+            if (laneIdsToDelete.length > 0) {
+                await this.apiClient.deleteLanesBulk(laneIdsToDelete);
+                // The server nulls the reference of a deleted lane (SET_NULL):
+                // follow it, or the menu would keep checking a ghost.
+                const ref = this.readout.referenceLaneId;
+                if (ref !== null && laneIdsToDelete.some(id => Number(id) === Number(ref))) {
+                    this.readout.referenceLaneId = null;
+                    this.renderer.setReferenceLane(null);
+                }
+            }
+            pending.lanes.deleted.clear();
+        }
+
+        /**
+         * Create the bands drawn since the last save, each in its lane: `savedLaneIds` gives the server id of a
+         * lane created by this save.
+         */
+        async _saveCreatedBands(pending, savedLaneIds) {
+            for (const [tempId, data] of pending.bands.created) {
+                const parentLaneId = data._parentLaneId;
+                const realLaneId = savedLaneIds[parentLaneId] || parentLaneId;
+
+                const result = await this.apiClient.createBand(realLaneId, data);
+                pending.bands.created.delete(tempId);
+                this.stateManager.saveToLocalStorage();
+                this._adoptServerId('band', tempId, result.id);
+            }
+        }
+
+        async _saveBandUpdatesAndDeletions(pending) {
+            for (const [id, data] of pending.bands.updated) {
+                await this.apiClient.updateBand(id, data);
+                pending.bands.updated.delete(id);
+            }
+
+            for (const id of pending.bands.deleted) {
+                // A band deleted before it was ever saved is not on the server
+                if (!String(id).startsWith('temp_')) {
+                    await this.apiClient.deleteBand(id);
+                }
+                pending.bands.deleted.delete(id);
+            }
+        }
+
+        /**
+         * A lane or a band the server has just created takes its server id everywhere its temp id was: the state,
+         * its SVG elements, the selection and the form shown (a temp_ id finds nothing any more).
+         */
+        _adoptServerId(type, tempId, serverId) {
+            const sm = this.stateManager;
+            const item = type === 'lane' ? sm.getLane(tempId) : sm.getBand(tempId);
+            if (item) {
+                item.id = serverId;
+                item._isNew = false;
+                if (type === 'lane') {
+                    sm.deleteLane(tempId);
+                    sm.setLane(serverId, item);
+                } else {
+                    sm.deleteBand(tempId);
+                    sm.setBand(serverId, item);
+                }
+                for (const prefix of (type === 'lane' ? ['lane', 'lane-label'] : ['band'])) {
+                    const element = this.svg.findOne(`#${prefix}-${tempId}`);
+                    if (element) element.attr('id', `${prefix}-${serverId}`);
+                }
+            }
+            if (this.selectedId === tempId) this.selectedId = serverId;
+            if (this.propertiesPanel?.currentType === type && this.propertiesPanel.currentId === tempId) {
+                this.propertiesPanel.currentId = serverId;
             }
         }
 
