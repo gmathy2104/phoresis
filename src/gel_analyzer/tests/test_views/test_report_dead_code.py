@@ -40,3 +40,10 @@ def test_surviving_report_endpoints_still_resolve():
         "gel_analyzer:api_generate_comparison_report",
         args=["00000000-0000-0000-0000-000000000000"],
     )
+
+
+@pytest.mark.parametrize("name", ["gel_viewer_old.js", "report/comparison-report-capture.js"])
+def test_unloaded_scripts_stay_deleted(name):
+    # No template loaded them and nothing used what they exported; a resync with ds-hub must not bring them back.
+    js = Path(settings.SRC_DIR) / "gel_analyzer" / "static" / "gel_analyzer" / "js" / name
+    assert not js.exists(), f"{name} is dead code: no page loads it"

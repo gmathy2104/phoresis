@@ -82,6 +82,7 @@ dev = [
     "ruff>=0.7",
     "pre-commit>=4.0",
     "ipython>=8.27",
+    "lizard>=1.26.1",
 ]
 
 # uv 0.5+ per-package indices: tells uv where to fetch torch from depending on

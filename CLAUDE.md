@@ -49,6 +49,7 @@ DB_HOST=127.0.0.1 DB_USER=phoresis DB_PASSWORD=phoresis DB_NAME=phoresis \
 | Migrations | `… manage.py migrate` / `makemigrations <app>` |
 | Seed groups + ladders | `… manage.py seed_groups && … manage.py seed_ladder_templates` |
 | Lint + format | `uv run ruff check .` and `uv run ruff format .` |
+| Complexity audit (Python + JS) | `uv run lizard src -l python -l javascript -x '*/vendor/*' -x '*.min.js' -x '*/migrations/*' -x '*/tests/*' -x '*/__tests__/*' -C 15 -w` (lists the functions over 15; a report, not a gate) |
 | Pre-commit (full) | `uv run pre-commit run --all-files` |
 | Full test suite | `… python -m pytest -v` |
 | Single app | `… python -m pytest src/gel_analyzer/ -v` |

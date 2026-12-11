@@ -483,7 +483,7 @@ name = "cuda-bindings"
 version = "12.9.6"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "cuda-pathfinder", marker = "(sys_platform != 'win32' and extra == 'extra-8-phoresis-cuda') or (extra == 'extra-8-phoresis-cpu' and extra == 'extra-8-phoresis-cuda')" },
+    { name = "cuda-pathfinder", marker = "(sys_platform != 'win32' or extra == 'extra-8-phoresis-cpu') and extra == 'extra-8-phoresis-cuda'" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/50/04/8a4d45dc154a8a32982658cc55be291e9778d1197834b15d33427e2f65c1/cuda_bindings-12.9.6-cp312-cp312-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:0ea331bc47d9988cc61f0ecc5fa8df9dd188b4493ae1c6688bb1ee8ce8ba1af4", size = 7050347, upload-time = "2026-03-11T14:47:35.221Z" },
@@ -521,37 +521,37 @@ wheels = [
 
 [package.optional-dependencies]
 cublas = [
-    { name = "nvidia-cublas-cu12", marker = "(sys_platform == 'linux' and extra == 'extra-8-phoresis-cuda') or (extra == 'extra-8-phoresis-cpu' and extra == 'extra-8-phoresis-cuda')" },
+    { name = "nvidia-cublas-cu12", marker = "(sys_platform == 'linux' or extra == 'extra-8-phoresis-cpu') and extra == 'extra-8-phoresis-cuda'" },
 ]
 cudart = [
-    { name = "nvidia-cuda-runtime-cu12", marker = "(sys_platform == 'linux' and extra == 'extra-8-phoresis-cuda') or (extra == 'extra-8-phoresis-cpu' and extra == 'extra-8-phoresis-cuda')" },
+    { name = "nvidia-cuda-runtime-cu12", marker = "(sys_platform == 'linux' or extra == 'extra-8-phoresis-cpu') and extra == 'extra-8-phoresis-cuda'" },
 ]
 cufft = [
-    { name = "nvidia-cufft-cu12", marker = "(sys_platform == 'linux' and extra == 'extra-8-phoresis-cuda') or (extra == 'extra-8-phoresis-cpu' and extra == 'extra-8-phoresis-cuda')" },
+    { name = "nvidia-cufft-cu12", marker = "(sys_platform == 'linux' or extra == 'extra-8-phoresis-cpu') and extra == 'extra-8-phoresis-cuda'" },
 ]
 cufile = [
-    { name = "nvidia-cufile-cu12", marker = "(sys_platform == 'linux' and extra == 'extra-8-phoresis-cuda') or (extra == 'extra-8-phoresis-cpu' and extra == 'extra-8-phoresis-cuda')" },
+    { name = "nvidia-cufile-cu12", marker = "(sys_platform == 'linux' or extra == 'extra-8-phoresis-cpu') and extra == 'extra-8-phoresis-cuda'" },
 ]
 cupti = [
-    { name = "nvidia-cuda-cupti-cu12", marker = "(sys_platform == 'linux' and extra == 'extra-8-phoresis-cuda') or (extra == 'extra-8-phoresis-cpu' and extra == 'extra-8-phoresis-cuda')" },
+    { name = "nvidia-cuda-cupti-cu12", marker = "(sys_platform == 'linux' or extra == 'extra-8-phoresis-cpu') and extra == 'extra-8-phoresis-cuda'" },
 ]
 curand = [
-    { name = "nvidia-curand-cu12", marker = "(sys_platform == 'linux' and extra == 'extra-8-phoresis-cuda') or (extra == 'extra-8-phoresis-cpu' and extra == 'extra-8-phoresis-cuda')" },
+    { name = "nvidia-curand-cu12", marker = "(sys_platform == 'linux' or extra == 'extra-8-phoresis-cpu') and extra == 'extra-8-phoresis-cuda'" },
 ]
 cusolver = [
-    { name = "nvidia-cusolver-cu12", marker = "(sys_platform == 'linux' and extra == 'extra-8-phoresis-cuda') or (extra == 'extra-8-phoresis-cpu' and extra == 'extra-8-phoresis-cuda')" },
+    { name = "nvidia-cusolver-cu12", marker = "(sys_platform == 'linux' or extra == 'extra-8-phoresis-cpu') and extra == 'extra-8-phoresis-cuda'" },
 ]
 cusparse = [
-    { name = "nvidia-cusparse-cu12", marker = "(sys_platform == 'linux' and extra == 'extra-8-phoresis-cuda') or (extra == 'extra-8-phoresis-cpu' and extra == 'extra-8-phoresis-cuda')" },
+    { name = "nvidia-cusparse-cu12", marker = "(sys_platform == 'linux' or extra == 'extra-8-phoresis-cpu') and extra == 'extra-8-phoresis-cuda'" },
 ]
 nvjitlink = [
-    { name = "nvidia-nvjitlink-cu12", marker = "(sys_platform == 'linux' and extra == 'extra-8-phoresis-cuda') or (extra == 'extra-8-phoresis-cpu' and extra == 'extra-8-phoresis-cuda')" },
+    { name = "nvidia-nvjitlink-cu12", marker = "(sys_platform == 'linux' or extra == 'extra-8-phoresis-cpu') and extra == 'extra-8-phoresis-cuda'" },
 ]
 nvrtc = [
-    { name = "nvidia-cuda-nvrtc-cu12", marker = "(sys_platform == 'linux' and extra == 'extra-8-phoresis-cuda') or (extra == 'extra-8-phoresis-cpu' and extra == 'extra-8-phoresis-cuda')" },
+    { name = "nvidia-cuda-nvrtc-cu12", marker = "(sys_platform == 'linux' or extra == 'extra-8-phoresis-cpu') and extra == 'extra-8-phoresis-cuda'" },
 ]
 nvtx = [
-    { name = "nvidia-nvtx-cu12", marker = "(sys_platform == 'linux' and extra == 'extra-8-phoresis-cuda') or (extra == 'extra-8-phoresis-cpu' and extra == 'extra-8-phoresis-cuda')" },
+    { name = "nvidia-nvtx-cu12", marker = "(sys_platform == 'linux' or extra == 'extra-8-phoresis-cpu') and extra == 'extra-8-phoresis-cuda'" },
 ]
 
 [[package]]
@@ -1109,6 +1109,19 @@ wheels = [
 ]
 
 [[package]]
+name = "lizard"
+version = "1.26.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pathspec" },
+    { name = "pygments" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/72/b1/47a2a3ca5aa0d57e8affeafaef79827e971dc448fb2b40b55708c81ebf62/lizard-1.26.1.tar.gz", hash = "sha256:9a4d7372faa12dbe725cfb6dcadf9bed4916f9176a154b285917713012ac35c3", size = 178050, upload-time = "2026-11-16T11:22:09.333Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/6f/c8/c4af1e2aeb2fa71495684c64d491a8b9713344f0eeb3884ccfefc7569d2f/lizard-1.26.1-py2.py3-none-any.whl", hash = "sha256:344e2bfb1b41d31207223ba844fac1f84da80053edf901b3df4ee051b152d0f5", size = 188521, upload-time = "2026-11-16T11:22:07.7Z" },
+]
+
+[[package]]
 name = "loguru"
 version = "0.8.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1550,7 +1563,7 @@ name = "nvidia-cudnn-cu12"
 version = "9.19.0.56"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "nvidia-cublas-cu12", marker = "(sys_platform != 'win32' and extra == 'extra-8-phoresis-cuda') or (extra == 'extra-8-phoresis-cpu' and extra == 'extra-8-phoresis-cuda')" },
+    { name = "nvidia-cublas-cu12", marker = "(sys_platform != 'win32' or extra == 'extra-8-phoresis-cpu') and extra == 'extra-8-phoresis-cuda'" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/09/b8/277c51962ee46fa3e5b203ac5f76107c650f781d6891e681e28e6f3e9fe6/nvidia_cudnn_cu12-9.19.0.56-py3-none-manylinux_2_27_aarch64.whl", hash = "sha256:08caaf27fe556aca82a3ee3b5aa49a77e7de0cfcb7ff4e5c29da426387a8267e", size = 656910700, upload-time = "2026-02-03T20:40:25.508Z" },
@@ -1563,7 +1576,7 @@ name = "nvidia-cufft-cu12"
 version = "11.3.3.83"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "nvidia-nvjitlink-cu12", marker = "(sys_platform != 'win32' and extra == 'extra-8-phoresis-cuda') or (extra == 'extra-8-phoresis-cpu' and extra == 'extra-8-phoresis-cuda')" },
+    { name = "nvidia-nvjitlink-cu12", marker = "(sys_platform != 'win32' or extra == 'extra-8-phoresis-cpu') and extra == 'extra-8-phoresis-cuda'" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/60/bc/7771846d3a0272026c416fbb7e5f4c1f146d6d80704534d0b187dd6f4800/nvidia_cufft_cu12-11.3.3.83-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:848ef7224d6305cdb2a4df928759dca7b1201874787083b6e7550dd6765ce69a", size = 193109211, upload-time = "2025-03-07T01:44:56.873Z" },
@@ -1595,9 +1608,9 @@ name = "nvidia-cusolver-cu12"
 version = "11.7.3.90"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "nvidia-cublas-cu12", marker = "(sys_platform != 'win32' and extra == 'extra-8-phoresis-cuda') or (extra == 'extra-8-phoresis-cpu' and extra == 'extra-8-phoresis-cuda')" },
-    { name = "nvidia-cusparse-cu12", marker = "(sys_platform != 'win32' and extra == 'extra-8-phoresis-cuda') or (extra == 'extra-8-phoresis-cpu' and extra == 'extra-8-phoresis-cuda')" },
-    { name = "nvidia-nvjitlink-cu12", marker = "(sys_platform != 'win32' and extra == 'extra-8-phoresis-cuda') or (extra == 'extra-8-phoresis-cpu' and extra == 'extra-8-phoresis-cuda')" },
+    { name = "nvidia-cublas-cu12", marker = "(sys_platform != 'win32' or extra == 'extra-8-phoresis-cpu') and extra == 'extra-8-phoresis-cuda'" },
+    { name = "nvidia-cusparse-cu12", marker = "(sys_platform != 'win32' or extra == 'extra-8-phoresis-cpu') and extra == 'extra-8-phoresis-cuda'" },
+    { name = "nvidia-nvjitlink-cu12", marker = "(sys_platform != 'win32' or extra == 'extra-8-phoresis-cpu') and extra == 'extra-8-phoresis-cuda'" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/c8/32/f7cd6ce8a7690544d084ea21c26e910a97e077c9b7f07bf5de623ee19981/nvidia_cusolver_cu12-11.7.3.90-py3-none-manylinux_2_27_aarch64.whl", hash = "sha256:db9ed69dbef9715071232caa9b69c52ac7de3a95773c2db65bdba85916e4e5c0", size = 267229841, upload-time = "2025-03-07T01:46:54.356Z" },
@@ -1610,7 +1623,7 @@ name = "nvidia-cusparse-cu12"
 version = "12.5.8.93"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "nvidia-nvjitlink-cu12", marker = "(sys_platform != 'win32' and extra == 'extra-8-phoresis-cuda') or (extra == 'extra-8-phoresis-cpu' and extra == 'extra-8-phoresis-cuda')" },
+    { name = "nvidia-nvjitlink-cu12", marker = "(sys_platform != 'win32' or extra == 'extra-8-phoresis-cpu') and extra == 'extra-8-phoresis-cuda'" },
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/bc/f7/cd777c4109681367721b00a106f491e0d0d15cfa1fd59672ce580ce42a97/nvidia_cusparse_cu12-12.5.8.93-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:9b6c161cb130be1a07a27ea6923df8141f3c295852f4b260c65f18f3e0a091dc", size = 288117129, upload-time = "2025-03-07T01:47:40.407Z" },
@@ -1747,6 +1760,15 @@ wheels = [
 ]
 
 [[package]]
+name = "pathspec"
+version = "1.1.1"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/5a/82/42f767fc1c1143d6fd36efb827202a2d997a375e160a71eb2888a925aac1/pathspec-1.1.1.tar.gz", hash = "sha256:17db5ecd524104a120e173814c90367a96a98d07c45b2e10c2f3919fff91bf5a", size = 135180, upload-time = "2026-04-27T01:46:08.907Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/f1/d9/7fb5aa316bc299258e68c73ba3bddbc499654a07f151cba08f6153988714/pathspec-1.1.1-py3-none-any.whl", hash = "sha256:a00ce642f577bf7f473932318056212bc4f8bfdf53128c78bbd5af0b9b20b189", size = 57328, upload-time = "2026-04-27T01:46:07.06Z" },
+]
+
+[[package]]
 name = "pexpect"
 version = "4.9.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1808,6 +1830,7 @@ dev = [
     { name = "factory-boy" },
     { name = "freezegun" },
     { name = "ipython" },
+    { name = "lizard" },
     { name = "pre-commit" },
     { name = "pytest" },
     { name = "pytest-cov" },
@@ -1831,6 +1854,7 @@ requires-dist = [
     { name = "freezegun", marker = "extra == 'dev'", specifier = ">=1.5" },
     { name = "gunicorn", specifier = ">=23.0" },
     { name = "ipython", marker = "extra == 'dev'", specifier = ">=8.27" },
+    { name = "lizard", marker = "extra == 'dev'", specifier = ">=1.26.1" },
     { name = "loguru", specifier = ">=0.7" },
     { name = "matplotlib", specifier = ">=3.9" },
     { name = "numpy", specifier = ">=2.0" },
@@ -2753,19 +2777,19 @@ resolution-markers = [
     "sys_platform != 'win32'",
 ]
 dependencies = [
-    { name = "cuda-bindings", marker = "(sys_platform == 'linux' and extra == 'extra-8-phoresis-cuda') or (extra == 'extra-8-phoresis-cpu' and extra == 'extra-8-phoresis-cuda')" },
-    { name = "cuda-toolkit", extra = ["cublas", "cudart", "cufft", "cufile", "cupti", "curand", "cusolver", "cusparse", "nvjitlink", "nvrtc", "nvtx"], marker = "(sys_platform == 'linux' and extra == 'extra-8-phoresis-cuda') or (extra == 'extra-8-phoresis-cpu' and extra == 'extra-8-phoresis-cuda')" },
+    { name = "cuda-bindings", marker = "(sys_platform == 'linux' or extra == 'extra-8-phoresis-cpu') and extra == 'extra-8-phoresis-cuda'" },
+    { name = "cuda-toolkit", extra = ["cublas", "cudart", "cufft", "cufile", "cupti", "curand", "cusolver", "cusparse", "nvjitlink", "nvrtc", "nvtx"], marker = "(sys_platform == 'linux' or extra == 'extra-8-phoresis-cpu') and extra == 'extra-8-phoresis-cuda'" },
     { name = "filelock", marker = "extra == 'extra-8-phoresis-cuda'" },
     { name = "fsspec", marker = "extra == 'extra-8-phoresis-cuda'" },
     { name = "jinja2", marker = "extra == 'extra-8-phoresis-cuda'" },
     { name = "networkx", marker = "extra == 'extra-8-phoresis-cuda'" },
-    { name = "nvidia-cudnn-cu12", marker = "(sys_platform == 'linux' and extra == 'extra-8-phoresis-cuda') or (extra == 'extra-8-phoresis-cpu' and extra == 'extra-8-phoresis-cuda')" },
-    { name = "nvidia-cusparselt-cu12", marker = "(sys_platform == 'linux' and extra == 'extra-8-phoresis-cuda') or (extra == 'extra-8-phoresis-cpu' and extra == 'extra-8-phoresis-cuda')" },
-    { name = "nvidia-nccl-cu12", marker = "(sys_platform == 'linux' and extra == 'extra-8-phoresis-cuda') or (extra == 'extra-8-phoresis-cpu' and extra == 'extra-8-phoresis-cuda')" },
-    { name = "nvidia-nvshmem-cu12", marker = "(sys_platform == 'linux' and extra == 'extra-8-phoresis-cuda') or (extra == 'extra-8-phoresis-cpu' and extra == 'extra-8-phoresis-cuda')" },
+    { name = "nvidia-cudnn-cu12", marker = "(sys_platform == 'linux' or extra == 'extra-8-phoresis-cpu') and extra == 'extra-8-phoresis-cuda'" },
+    { name = "nvidia-cusparselt-cu12", marker = "(sys_platform == 'linux' or extra == 'extra-8-phoresis-cpu') and extra == 'extra-8-phoresis-cuda'" },
+    { name = "nvidia-nccl-cu12", marker = "(sys_platform == 'linux' or extra == 'extra-8-phoresis-cpu') and extra == 'extra-8-phoresis-cuda'" },
+    { name = "nvidia-nvshmem-cu12", marker = "(sys_platform == 'linux' or extra == 'extra-8-phoresis-cpu') and extra == 'extra-8-phoresis-cuda'" },
     { name = "setuptools", marker = "extra == 'extra-8-phoresis-cuda'" },
     { name = "sympy", marker = "extra == 'extra-8-phoresis-cuda'" },
-    { name = "triton", marker = "(sys_platform == 'linux' and extra == 'extra-8-phoresis-cuda') or (extra == 'extra-8-phoresis-cpu' and extra == 'extra-8-phoresis-cuda')" },
+    { name = "triton", marker = "(sys_platform == 'linux' or extra == 'extra-8-phoresis-cpu') and extra == 'extra-8-phoresis-cuda'" },
     { name = "typing-extensions", marker = "extra == 'extra-8-phoresis-cuda'" },
 ]
 wheels = [
