@@ -159,8 +159,7 @@ gel-viewer/
 │   ├── inference-worker.js     # Web Worker for ONNX Runtime
 │   ├── inference-utils.js      # Image preprocessing utilities
 │   ├── band-model-engine.js    # Band model: main-thread side, one worker, model loaded once
-│   ├── band-model-worker.js    # Band model: ONNX Runtime Web 1.24.3, WebGPU then WASM, ultralytics-exact pre/post
-│   └── postprocess.js          # NMS, detection parsing
+│   └── band-model-worker.js    # Band model: ONNX Runtime Web 1.24.3, WebGPU then WASM, ultralytics-exact pre/post
 │
 └── modals/
     └── sample-selector.js      # ProcessSample search modal
@@ -192,7 +191,6 @@ Scripts must be loaded in this order in HTML:
 
 <!-- Inference (Phase 3) -->
 <script src=".../inference/inference-utils.js"></script>
-<script src=".../inference/postprocess.js"></script>
 <script src=".../inference/inference-engine.js"></script>
 <!-- Note: inference-worker.js is loaded by the engine as a Web Worker -->
 
