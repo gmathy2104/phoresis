@@ -1960,6 +1960,10 @@
             this.eventBus.emit(Events.BAND_DELETED, band);
         }
 
+        /**
+         * Split a band in two at the height splitY (the Split tool). A saved band is split by the server and the
+         * editor reloads; a band not saved yet is split locally and waits for Save.
+         */
         async _splitBand(bandId, splitY) {
             const band = this.stateManager.getBand(bandId);
             if (!band) {
@@ -1967,7 +1971,6 @@
                 return;
             }
 
-            // Get the band's polygon points
             const polygon = band.polygon;
             if (!polygon || polygon.length < 3) {
                 if (this.toasts) this.toasts.error('Cannot split: invalid band polygon');
@@ -1982,121 +1985,19 @@
             // self-consistent. The user can re-tag whichever half belongs
             // to the curve afterwards.
             const isCalibrationSplit = band.band_type === 'CALIBRATION';
-            if (isCalibrationSplit) {
-                const cm = this.confirmationManager;
-                let confirmed = false;
-                if (cm && cm.modal) {
-                    confirmed = await cm.show({
-                        title: 'Split a calibration band?',
-                        body:
-                            '<p>This band is tagged <strong>Calibration</strong> and ' +
-                            'carries a calibration point used by the quantification curve.</p>' +
-                            '<p>Splitting it will:</p>' +
-                            '<ul>' +
-                            '<li>Discard the attached calibration point</li>' +
-                            '<li>Re-tag both halves as <strong>Other</strong></li>' +
-                            '</ul>' +
-                            '<p class="mb-0"><em>Re-mark whichever half belongs to the ' +
-                            'curve afterwards. This cannot be undone.</em></p>',
-                        confirmText: 'Split & discard point',
-                        cancelText: 'Keep band intact',
-                        danger: true,
-                        icon: 'exclamation-triangle-fill',
-                    });
-                }
-                // No dialog to ask with: nothing is split.
-                if (!confirmed) {
-                    // Drop the split tool — the user has acknowledged, no
-                    // sense leaving them stuck mid-gesture.
-                    this.toolManager.setTool('select');
-                    return;
-                }
-            }
-
-            // Split the polygon into upper and lower portions
-            const upperPoints = [];
-            const lowerPoints = [];
-
-            // Find intersections of the split line with polygon edges
-            const intersections = [];
-            for (let i = 0; i < polygon.length; i++) {
-                const p1 = polygon[i];
-                const p2 = polygon[(i + 1) % polygon.length];
-
-                // Check if edge crosses the split line
-                if ((p1[1] <= splitY && p2[1] >= splitY) || (p1[1] >= splitY && p2[1] <= splitY)) {
-                    if (p1[1] !== p2[1]) {
-                        const t = (splitY - p1[1]) / (p2[1] - p1[1]);
-                        const intersectX = p1[0] + t * (p2[0] - p1[0]);
-                        intersections.push({ x: intersectX, y: splitY, edgeIndex: i });
-                    }
-                }
-            }
-
-            // Need exactly 2 intersections to split
-            if (intersections.length < 2) {
-                if (this.toasts) this.toasts.error('Cannot split at this position');
+            if (isCalibrationSplit && !(await this._confirmCalibrationSplit())) {
+                // Drop the split tool — the user has acknowledged, no
+                // sense leaving them stuck mid-gesture.
+                this.toolManager.setTool('select');
                 return;
             }
 
-            // Sort intersections by X coordinate
-            intersections.sort((a, b) => a.x - b.x);
-
-            // Build upper polygon (points above split line + intersection points)
-            // Build lower polygon (points below split line + intersection points)
-            for (const point of polygon) {
-                if (point[1] <= splitY) {
-                    upperPoints.push([...point]);
-                }
-                if (point[1] >= splitY) {
-                    lowerPoints.push([...point]);
-                }
-            }
-
-            // Add intersection points to both polygons
-            const leftInt = [Math.round(intersections[0].x), Math.round(splitY)];
-            const rightInt = [Math.round(intersections[intersections.length - 1].x), Math.round(splitY)];
-
-            // Insert intersection points in correct order
-            upperPoints.push(leftInt, rightInt);
-            lowerPoints.push(leftInt, rightInt);
-
-            // Sort points to form proper polygons (convex hull approximation)
-            const sortPolygonPoints = (points) => {
-                if (points.length < 3) return points;
-                const centerX = points.reduce((sum, p) => sum + p[0], 0) / points.length;
-                const centerY = points.reduce((sum, p) => sum + p[1], 0) / points.length;
-                return points.sort((a, b) => {
-                    const angleA = Math.atan2(a[1] - centerY, a[0] - centerX);
-                    const angleB = Math.atan2(b[1] - centerY, b[0] - centerX);
-                    return angleA - angleB;
-                });
-            };
-
-            const sortedUpper = sortPolygonPoints(upperPoints);
-            const sortedLower = sortPolygonPoints(lowerPoints);
-
-            if (sortedUpper.length < 3 || sortedLower.length < 3) {
-                if (this.toasts) this.toasts.error('Cannot split: resulting shapes invalid');
+            const halves = this._cutPolygonAt(polygon, splitY);
+            if (halves.error) {
+                if (this.toasts) this.toasts.error(halves.error);
                 return;
             }
 
-            // Calculate bounding boxes for new bands
-            const calcBbox = (points) => {
-                const xs = points.map(p => p[0]);
-                const ys = points.map(p => p[1]);
-                return {
-                    x: Math.min(...xs),
-                    y: Math.min(...ys),
-                    width: Math.max(...xs) - Math.min(...xs),
-                    height: Math.max(...ys) - Math.min(...ys)
-                };
-            };
-
-            const upperBbox = calcBbox(sortedUpper);
-            const lowerBbox = calcBbox(sortedLower);
-
-            // Get the parent lane ID
             const parentLaneId = band.lane_id || band._parentLaneId;
             if (!parentLaneId) {
                 if (this.toasts) this.toasts.error('Cannot split: unknown parent lane');
@@ -2108,30 +2009,14 @@
             // above): in that case downgrade both halves to OTHER so they
             // aren't stranded as point-less calibration bands.
             const halfBandType = isCalibrationSplit ? 'OTHER' : (band.band_type || 'OTHER');
+            const upperBandData = this._halfBandData(halves.upper, band, halfBandType, 'upper');
+            const lowerBandData = this._halfBandData(halves.lower, band, halfBandType, 'lower');
 
-            // Build payloads for the two halves
-            const upperBandData = {
-                polygon: sortedUpper,
-                position_y: Math.round(upperBbox.y + upperBbox.height / 2),
-                bbox_x: Math.round(upperBbox.x),
-                bbox_y: Math.round(upperBbox.y),
-                bbox_width: Math.round(upperBbox.width),
-                bbox_height: Math.round(upperBbox.height),
-                band_type: halfBandType,
-                label: band.label ? `${band.label} (upper)` : '',
-                notes: band.notes || ''
-            };
-            const lowerBandData = {
-                polygon: sortedLower,
-                position_y: Math.round(lowerBbox.y + lowerBbox.height / 2),
-                bbox_x: Math.round(lowerBbox.x),
-                bbox_y: Math.round(lowerBbox.y),
-                bbox_width: Math.round(lowerBbox.width),
-                bbox_height: Math.round(lowerBbox.height),
-                band_type: halfBandType,
-                label: band.label ? `${band.label} (lower)` : '',
-                notes: band.notes || ''
-            };
+            const toast = this.toasts ? this.toasts.pending('Splitting band…') : null;
+            if (String(bandId).startsWith('temp_')) {
+                this._splitTempBand(bandId, band, parentLaneId, upperBandData, lowerBandData, toast);
+                return;
+            }
 
             // Single atomic POST /api/bands/<id>/split/ — the backend
             // deletes the original + creates the two halves in a single
@@ -2139,63 +2024,6 @@
             // legacy DELETE → CREATE → CREATE → reload chain (4 RTTs) with
             // 1 RTT. Also removes the "DELETE arrives after the CREATEs"
             // race that motivated the previous sequential await pattern.
-            const toast = this.toasts ? this.toasts.pending('Splitting band…') : null;
-            const isTempBand = String(bandId).startsWith('temp_');
-
-            // Temp bands aren't on the server yet — DATA_RELOAD_REQUESTED
-            // would re-fetch the server state which doesn't know about
-            // them, so the split would silently vanish. Apply the split
-            // entirely locally: remove the original from state + SVG,
-            // create two new temp bands with the computed polygons, push
-            // them into the lane, and mark the analysis dirty so the
-            // batch save persists all three operations together.
-            if (isTempBand) {
-                // 1. Drop the original temp band from state + SVG
-                const parentLane = this.stateManager.getLane(parentLaneId);
-                if (parentLane && parentLane.bands) {
-                    parentLane.bands = parentLane.bands.filter(b => b.id !== bandId);
-                }
-                this.renderer.removeBand(bandId);
-                this.stateManager.deleteBand(bandId);
-                // It never reached the server: forgetting its pending creation is the whole deletion. A POST still in
-                // flight deletes what it created (_createBand).
-                band._removed = true;
-                this.stateManager.trackBandDeletion(bandId);
-
-                // 2. Insert the two halves as fresh temp bands
-                const makeTempHalf = (halfData) => {
-                    const tempId = this.stateManager.generateTempId();
-                    const half = {
-                        id: tempId,
-                        _isNew: true,
-                        _parentLaneId: parentLaneId,
-                        lane_id: parentLaneId,
-                        ...halfData,
-                    };
-                    this.stateManager.setBand(tempId, half);
-                    this.stateManager.trackBandCreation(tempId, half);
-                    if (parentLane) {
-                        parentLane.bands = parentLane.bands || [];
-                        parentLane.bands.push(half);
-                    }
-                    this.renderer.renderBand(half);
-                    return half;
-                };
-                const upperHalf = makeTempHalf(upperBandData);
-                const lowerHalf = makeTempHalf(lowerBandData);
-
-                this.stateManager.markDirty();
-                if (toast) {
-                    toast.info('Band split (will save with lane)');
-                }
-                // Select the upper half so the user has a meaningful focus
-                // after the split, mirroring the post-split UX on persisted
-                // bands (which select via the reload's natural flow).
-                this._selectAnnotation('band', upperHalf.id);
-                this.toolManager.setTool('select');
-                return;
-            }
-
             try {
                 const result = await this.apiClient.splitBand(bandId, {
                     upper: upperBandData,
@@ -2228,6 +2056,158 @@
             this.eventBus.emit(Events.DATA_RELOAD_REQUESTED);
 
             // Switch back to select tool
+            this.toolManager.setTool('select');
+        }
+
+        /**
+         * Ask before splitting a CALIBRATION band, whose calibration point is lost. False when the user declines,
+         * and when there is no dialog to ask with: nothing is split then.
+         */
+        async _confirmCalibrationSplit() {
+            const cm = this.confirmationManager;
+            if (!(cm && cm.modal)) return false;
+            return cm.show({
+                title: 'Split a calibration band?',
+                body:
+                    '<p>This band is tagged <strong>Calibration</strong> and ' +
+                    'carries a calibration point used by the quantification curve.</p>' +
+                    '<p>Splitting it will:</p>' +
+                    '<ul>' +
+                    '<li>Discard the attached calibration point</li>' +
+                    '<li>Re-tag both halves as <strong>Other</strong></li>' +
+                    '</ul>' +
+                    '<p class="mb-0"><em>Re-mark whichever half belongs to the ' +
+                    'curve afterwards. This cannot be undone.</em></p>',
+                confirmText: 'Split & discard point',
+                cancelText: 'Keep band intact',
+                danger: true,
+                icon: 'exclamation-triangle-fill',
+            });
+        }
+
+        /**
+         * Cut a polygon in two at the horizontal line y = splitY: { upper, lower }, each a list of [x, y] points
+         * ordered around its centroid, or { error } when the line does not cut the polygon in two shapes.
+         */
+        _cutPolygonAt(polygon, splitY) {
+            // Where the line crosses the polygon's edges
+            const crossings = [];
+            for (let i = 0; i < polygon.length; i++) {
+                const p1 = polygon[i];
+                const p2 = polygon[(i + 1) % polygon.length];
+                const crosses = (p1[1] <= splitY && p2[1] >= splitY) || (p1[1] >= splitY && p2[1] <= splitY);
+                if (crosses && p1[1] !== p2[1]) {
+                    const t = (splitY - p1[1]) / (p2[1] - p1[1]);
+                    crossings.push(p1[0] + t * (p2[0] - p1[0]));
+                }
+            }
+            if (crossings.length < 2) {
+                return { error: 'Cannot split at this position' };
+            }
+            crossings.sort((a, b) => a - b);
+            const leftInt = [Math.round(crossings[0]), Math.round(splitY)];
+            const rightInt = [Math.round(crossings[crossings.length - 1]), Math.round(splitY)];
+
+            // The points above the line and the two crossings, and the same below
+            const upper = polygon.filter(point => point[1] <= splitY).map(point => [...point]);
+            const lower = polygon.filter(point => point[1] >= splitY).map(point => [...point]);
+            upper.push(leftInt, rightInt);
+            lower.push(leftInt, rightInt);
+
+            // Sort points to form proper polygons (convex hull approximation)
+            const sortAroundCentroid = (points) => {
+                if (points.length < 3) return points;
+                const centerX = points.reduce((sum, p) => sum + p[0], 0) / points.length;
+                const centerY = points.reduce((sum, p) => sum + p[1], 0) / points.length;
+                return points.sort((a, b) => {
+                    const angleA = Math.atan2(a[1] - centerY, a[0] - centerX);
+                    const angleB = Math.atan2(b[1] - centerY, b[0] - centerX);
+                    return angleA - angleB;
+                });
+            };
+            sortAroundCentroid(upper);
+            sortAroundCentroid(lower);
+            if (upper.length < 3 || lower.length < 3) {
+                return { error: 'Cannot split: resulting shapes invalid' };
+            }
+            return { upper, lower };
+        }
+
+        /**
+         * The band a half of a split becomes: its polygon and bounding box, the original's notes, and its label
+         * followed by the part ('upper' or 'lower').
+         */
+        _halfBandData(points, band, bandType, part) {
+            const xs = points.map(p => p[0]);
+            const ys = points.map(p => p[1]);
+            const bbox = {
+                x: Math.min(...xs),
+                y: Math.min(...ys),
+                width: Math.max(...xs) - Math.min(...xs),
+                height: Math.max(...ys) - Math.min(...ys)
+            };
+            return {
+                polygon: points,
+                position_y: Math.round(bbox.y + bbox.height / 2),
+                bbox_x: Math.round(bbox.x),
+                bbox_y: Math.round(bbox.y),
+                bbox_width: Math.round(bbox.width),
+                bbox_height: Math.round(bbox.height),
+                band_type: bandType,
+                label: band.label ? `${band.label} (${part})` : '',
+                notes: band.notes || ''
+            };
+        }
+
+        /**
+         * Split a band that is not saved yet, locally. It is not on the server: a reload would re-fetch a state
+         * that does not know it, and the split would silently vanish. The original leaves the state and the SVG,
+         * two new temp bands take its place in the lane, and the analysis is marked dirty so that Save persists
+         * the three operations together.
+         */
+        _splitTempBand(bandId, band, parentLaneId, upperBandData, lowerBandData, toast) {
+            // 1. Drop the original temp band from state + SVG
+            const parentLane = this.stateManager.getLane(parentLaneId);
+            if (parentLane && parentLane.bands) {
+                parentLane.bands = parentLane.bands.filter(b => b.id !== bandId);
+            }
+            this.renderer.removeBand(bandId);
+            this.stateManager.deleteBand(bandId);
+            // It never reached the server: forgetting its pending creation is the whole deletion. A POST still in
+            // flight deletes what it created (_createBand).
+            band._removed = true;
+            this.stateManager.trackBandDeletion(bandId);
+
+            // 2. Insert the two halves as fresh temp bands
+            const makeTempHalf = (halfData) => {
+                const tempId = this.stateManager.generateTempId();
+                const half = {
+                    id: tempId,
+                    _isNew: true,
+                    _parentLaneId: parentLaneId,
+                    lane_id: parentLaneId,
+                    ...halfData,
+                };
+                this.stateManager.setBand(tempId, half);
+                this.stateManager.trackBandCreation(tempId, half);
+                if (parentLane) {
+                    parentLane.bands = parentLane.bands || [];
+                    parentLane.bands.push(half);
+                }
+                this.renderer.renderBand(half);
+                return half;
+            };
+            const upperHalf = makeTempHalf(upperBandData);
+            const lowerHalf = makeTempHalf(lowerBandData);
+
+            this.stateManager.markDirty();
+            if (toast) {
+                toast.info('Band split (will save with lane)');
+            }
+            // Select the upper half so the user has a meaningful focus
+            // after the split, mirroring the post-split UX on persisted
+            // bands (which select via the reload's natural flow).
+            this._selectAnnotation('band', upperHalf.id);
             this.toolManager.setTool('select');
         }
 

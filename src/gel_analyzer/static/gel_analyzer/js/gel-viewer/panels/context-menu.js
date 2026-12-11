@@ -519,6 +519,31 @@
          * @param {string} action - Action name
          * @param {string} [value] - Optional value
          */
+        /**
+         * Bring the selection's properties to the top of the sidebar and put the focus on their form.
+         */
+        _focusPropertiesForm() {
+            // The menu opens for the selection, whose properties the sidebar shows: bring them to the
+            // top of the sidebar and put the focus on the form itself (Tab goes on to its fields). Not
+            // on a field: the editor's letter shortcuts are not read in a select, they type into it and
+            // change the lane or band type. A sidebar slid off the screen (narrow window, an editor
+            // open) is left alone: moving it into view shifted the whole editor sideways.
+            const sidebar = document.querySelector('.gv-sidebar');
+            const form = sidebar && sidebar.querySelector('.gv-prop-form');
+            const box = sidebar && sidebar.getBoundingClientRect();
+            if (form && box.width > 0 && box.left >= 0 && box.right <= window.innerWidth + 1) {
+                const body = form.closest('.gv-sidebar-body');
+                if (body) body.scrollTop = 0;
+                // On a phone the properties are under the gel, in the scrolling content: bring them up.
+                const main = sidebar.closest('.gv-main');
+                if (main && /auto|scroll/.test(getComputedStyle(main).overflowY)) {
+                    sidebar.scrollIntoView({ block: 'start', inline: 'nearest' });
+                }
+                if (!form.hasAttribute('tabindex')) form.setAttribute('tabindex', '-1');
+                form.focus({ preventScroll: true });
+            }
+        }
+
         _handleAction(action, value) {
             const selection = this.getSelection();
             if (!selection) return;
@@ -530,25 +555,7 @@
                     if (this.handlers.onEditProperties) {
                         this.handlers.onEditProperties(type, id);
                     } else {
-                        // The menu opens for the selection, whose properties the sidebar shows: bring them to the
-                        // top of the sidebar and put the focus on the form itself (Tab goes on to its fields). Not
-                        // on a field: the editor's letter shortcuts are not read in a select, they type into it and
-                        // change the lane or band type. A sidebar slid off the screen (narrow window, an editor
-                        // open) is left alone: moving it into view shifted the whole editor sideways.
-                        const sidebar = document.querySelector('.gv-sidebar');
-                        const form = sidebar && sidebar.querySelector('.gv-prop-form');
-                        const box = sidebar && sidebar.getBoundingClientRect();
-                        if (form && box.width > 0 && box.left >= 0 && box.right <= window.innerWidth + 1) {
-                            const body = form.closest('.gv-sidebar-body');
-                            if (body) body.scrollTop = 0;
-                            // On a phone the properties are under the gel, in the scrolling content: bring them up.
-                            const main = sidebar.closest('.gv-main');
-                            if (main && /auto|scroll/.test(getComputedStyle(main).overflowY)) {
-                                sidebar.scrollIntoView({ block: 'start', inline: 'nearest' });
-                            }
-                            if (!form.hasAttribute('tabindex')) form.setAttribute('tabindex', '-1');
-                            form.focus({ preventScroll: true });
-                        }
+                        this._focusPropertiesForm();
                     }
                     break;
 
