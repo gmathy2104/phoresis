@@ -26,6 +26,20 @@ from phoresis_core.logging_config import get_logger
 
 logger = get_logger(__name__)
 
+# The scan attributes kept from the ImageHeader: (standard key, words looked for in the attribute's human name,
+# the tag that names it too). The first line that matches wins, so the order matters.
+_SCAN_ATTRIBUTE_KEYS = (
+    ("scanner_model", ("imager",), "imager"),
+    ("exposure_time", ("exposure",), "exposure_time"),
+    ("application", ("application",), "application"),
+    ("filter", ("emission", "filter"), None),
+    ("excitation_source", ("excitation",), None),
+    ("serial_number", ("serial",), None),
+    ("flat_field", ("flat",), None),
+    ("software_version", ("software",), None),
+    ("image_date", ("image date",), None),
+)
+
 
 class SCNParseError(Exception):
     """Raised when an SCN file cannot be parsed."""
@@ -252,6 +266,35 @@ class SCNParser:
         text = re.sub(r"<!DOCTYPE[^>]*>", "", text)
         return text
 
+    @staticmethod
+    def _scan_attribute_key(name_lower: str, tag: str) -> str | None:
+        """The standard key of a scan attribute, from its human name or its tag; None for one that is not kept."""
+        for key, keywords, known_tag in _SCAN_ATTRIBUTE_KEYS:
+            if tag == known_tag or any(keyword in name_lower for keyword in keywords):
+                return key
+        return None
+
+    @classmethod
+    def _scan_attributes(cls, root) -> dict:
+        """The ``<scan_attributes>`` children as a dict: Bio-Rad's name/value attributes under standard keys, or
+        the tag and its text for the synthetic/older format."""
+        scan_attrs = {}
+        scan_attr_el = root.find(".//scan_attributes")
+        if scan_attr_el is None:
+            return scan_attrs
+        for child in scan_attr_el:
+            # Real format: <tag name="Human Name" value="Value"/>
+            value_attr = child.get("value", "")
+            tag = child.tag.lower()
+            if value_attr:
+                key = cls._scan_attribute_key(child.get("name", "").lower(), tag)
+                if key:
+                    scan_attrs[key] = value_attr
+            # Fallback: try text content (synthetic/older format)
+            elif child.text and child.text.strip():
+                scan_attrs[tag] = child.text.strip()
+        return scan_attrs
+
     @classmethod
     def _parse_image_header(cls, xml_bytes: bytes) -> tuple[int, int, str, dict]:
         """
@@ -305,41 +348,7 @@ class SCNParser:
         if image_el is not None:
             zero_is = (image_el.get("zero_is") or "").strip().lower()
 
-        # Extract scan attributes — Bio-Rad uses name/value XML attributes
-        scan_attrs = {}
-        scan_attr_el = root.find(".//scan_attributes")
-        if scan_attr_el is not None:
-            for child in scan_attr_el:
-                # Real format: <tag name="Human Name" value="Value"/>
-                name_attr = child.get("name", "")
-                value_attr = child.get("value", "")
-                tag = child.tag.lower()
-
-                if value_attr:
-                    # Map known fields to standard keys
-                    name_lower = name_attr.lower()
-                    if "imager" in name_lower or tag == "imager":
-                        scan_attrs["scanner_model"] = value_attr
-                    elif "exposure" in name_lower or tag == "exposure_time":
-                        scan_attrs["exposure_time"] = value_attr
-                    elif "application" in name_lower or tag == "application":
-                        scan_attrs["application"] = value_attr
-                    elif "emission" in name_lower or "filter" in name_lower:
-                        scan_attrs["filter"] = value_attr
-                    elif "excitation" in name_lower:
-                        scan_attrs["excitation_source"] = value_attr
-                    elif "serial" in name_lower:
-                        scan_attrs["serial_number"] = value_attr
-                    elif "flat" in name_lower:
-                        scan_attrs["flat_field"] = value_attr
-                    elif "software" in name_lower:
-                        scan_attrs["software_version"] = value_attr
-                    elif "image date" in name_lower:
-                        scan_attrs["image_date"] = value_attr
-
-                # Fallback: try text content (synthetic/older format)
-                elif child.text and child.text.strip():
-                    scan_attrs[tag] = child.text.strip()
+        scan_attrs = cls._scan_attributes(root)
 
         # Physical dimensions
         size_mm_el = root.find(".//size_mm")

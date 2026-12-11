@@ -457,8 +457,6 @@ class BandDetectionService:
         """
         import time
 
-        from gel_analyzer.models import Band
-
         start_time = time.time()
 
         # Get gel_image for SAM caching
@@ -499,15 +497,7 @@ class BandDetectionService:
             detection_image = self._apply_clahe(image)
             profile = extractor.extract_profile(detection_image, lane)
             if profile.is_empty:
-                return BandDetectionResult(
-                    lane_id=lane.pk,
-                    lane_number=lane.lane_number,
-                    bands=[],
-                    profile=profile,
-                    params_used=scaled_params,
-                    success=True,
-                    processing_time_ms=(time.time() - start_time) * 1000,
-                )
+                return self._guided_result(lane, [], profile, scaled_params, start_time)
 
             profile = processor.process(profile)
 
@@ -517,15 +507,7 @@ class BandDetectionService:
 
             if not peaks:
                 logger.warning(f"No peaks found in lane {lane.lane_number}")
-                return BandDetectionResult(
-                    lane_id=lane.pk,
-                    lane_number=lane.lane_number,
-                    bands=[],
-                    profile=profile,
-                    params_used=scaled_params,
-                    success=True,
-                    processing_time_ms=(time.time() - start_time) * 1000,
-                )
+                return self._guided_result(lane, [], profile, scaled_params, start_time)
 
             # Build band geometry for all peaks
             all_bands = geometry_builder.build_bands(peaks, profile, lane, image)
@@ -536,159 +518,17 @@ class BandDetectionService:
             if not expected_bands:
                 logger.warning(f"Template {template.code} has no learned Rf patterns")
                 # Fall back to all detected bands
-                return BandDetectionResult(
-                    lane_id=lane.pk,
-                    lane_number=lane.lane_number,
-                    bands=all_bands,
-                    profile=profile,
-                    params_used=scaled_params,
-                    success=True,
-                    processing_time_ms=(time.time() - start_time) * 1000,
-                )
+                return self._guided_result(lane, all_bands, profile, scaled_params, start_time)
 
             # Step 3: Match peaks to expected Rf positions
-            lane_top = lane.y
-            lane_height = lane.height
-
-            # Debug: Log all detected peaks with their Rf values
-            logger.info(
-                f"Lane {lane.lane_number}: Found {len(all_bands)} peaks, lane_top={lane_top}, lane_height={lane_height}"
-            )
-            for i, band in enumerate(all_bands):
-                band_rf = (band.position_y - lane_top) / lane_height
-                logger.info(f"  Peak {i}: position_y={band.position_y}, Rf={band_rf:.4f}")
-
-            matched_bands = []
-            used_indices = set()
-
-            # Get first and last band orders for special handling
-            first_band_order = expected_bands[0].band_order  # Highest MW (top of gel)
-            last_band_order = expected_bands[-1].band_order  # Lowest MW (bottom of gel)
-
-            for template_band in expected_bands:
-                expected_rf = template_band.expected_rf
-                tolerance = template_band.expected_rf_tolerance
-                is_first_band = template_band.band_order == first_band_order
-                is_last_band = template_band.band_order == last_band_order
-
-                best_band = None
-                best_distance = float("inf")
-                best_idx = -1
-
-                # Special handling for first band (highest MW):
-                # Match to the FIRST unused peak (closest to well/top)
-                # This band is always at the top - nothing bigger migrates above it
-                if is_first_band:
-                    for i, band in enumerate(all_bands):
-                        if i in used_indices:
-                            continue
-                        # Take the first unused peak (lowest position_y = closest to top)
-                        band_rf = (band.position_y - lane_top) / lane_height
-                        best_band = band
-                        best_distance = abs(band_rf - expected_rf)
-                        best_idx = i
-                        break  # Take the first one
-
-                # Special handling for last band (lowest MW):
-                # Match to the LAST unused peak (closest to dye front/bottom)
-                elif is_last_band:
-                    for i in range(len(all_bands) - 1, -1, -1):
-                        band = all_bands[i]
-                        if i in used_indices:
-                            continue
-                        band_rf = (band.position_y - lane_top) / lane_height
-                        best_band = band
-                        best_distance = abs(band_rf - expected_rf)
-                        best_idx = i
-                        break  # Take the last one
-
-                # Standard Rf tolerance matching for middle bands
-                else:
-                    for i, band in enumerate(all_bands):
-                        if i in used_indices:
-                            continue
-
-                        # Calculate Rf for this band
-                        band_rf = (band.position_y - lane_top) / lane_height
-                        distance = abs(band_rf - expected_rf)
-
-                        if distance <= tolerance and distance < best_distance:
-                            best_band = band
-                            best_distance = distance
-                            best_idx = i
-
-                # Log matching result for each template band
-                if best_band:
-                    used_indices.add(best_idx)
-                    matched_rf = (best_band.position_y - lane_top) / lane_height
-                    match_type = "ANCHOR" if (is_first_band or is_last_band) else "RF"
-                    logger.info(
-                        f"  Template band {template_band.band_order} ({template_band.mw_kda} kDa): "
-                        f"expected_rf={expected_rf:.4f} -> "
-                        f"MATCHED ({match_type}) peak {best_idx} at Rf={matched_rf:.4f} (dist={best_distance:.4f})"
-                    )
-                    # Store match info for calibration
-                    best_band.estimated_mw_kda = template_band.mw_kda
-                    best_band.template_band_order = template_band.band_order
-                    best_band.matched_rf = matched_rf
-                    matched_bands.append(best_band)
-                else:
-                    logger.warning(
-                        f"  Template band {template_band.band_order} ({template_band.mw_kda} kDa): "
-                        f"expected_rf={expected_rf:.4f} ± {tolerance:.4f} -> NO MATCH FOUND"
-                    )
+            matched_bands = self._match_template_bands(all_bands, expected_bands, lane)
 
             # Step 4: Refine matched bands with SAM
             if matched_bands and self.enable_sam and gel_image:
                 matched_bands = self.refine_bands_with_sam(matched_bands, gel_image, image)
 
             # Step 5: Delete existing bands and save matched bands
-            if delete_existing:
-                deleted_count = Band.objects.filter(
-                    lane=lane,
-                    detection_source__in=[Band.DetectionSource.AUTO, Band.DetectionSource.SAM],
-                ).delete()[0]
-                if deleted_count > 0:
-                    logger.debug(f"Deleted {deleted_count} existing bands from lane {lane.lane_number}")
-
-            # Create Band instances with MW_REFERENCE type
-            saved_bands = []
-            calibration_matches = []
-
-            for i, detected_band in enumerate(matched_bands, start=1):
-                detection_source = Band.DetectionSource.SAM if detected_band.polygon else Band.DetectionSource.AUTO
-
-                band = Band.objects.create(
-                    lane=lane,
-                    band_number=i,
-                    bbox_x=detected_band.bbox_x,
-                    bbox_y=detected_band.bbox_y,
-                    bbox_width=detected_band.bbox_width,
-                    bbox_height=detected_band.bbox_height,
-                    position_y=detected_band.position_y,
-                    polygon=detected_band.polygon if detected_band.polygon else [],
-                    confidence=detected_band.confidence,
-                    detection_source=detection_source,
-                    band_type=Band.BandType.MW_REFERENCE,  # Always MW_REFERENCE for ladder bands
-                    estimated_mw_kda=detected_band.estimated_mw_kda,
-                    mw_estimation_method=f"TEMPLATE:{template.code}",
-                    intensity_raw=detected_band.intensity_raw,
-                    intensity_peak=detected_band.intensity_peak,
-                    area_pixels=detected_band.area_pixels,
-                    created_by=user,
-                )
-                saved_bands.append(band)
-
-                # Build calibration match data
-                calibration_matches.append(
-                    {
-                        "band_id": str(band.pk),
-                        "template_band_order": getattr(detected_band, "template_band_order", i),
-                        "mw_kda": detected_band.estimated_mw_kda,
-                        "position_y": detected_band.position_y,
-                        "rf": getattr(detected_band, "matched_rf", (detected_band.position_y - lane_top) / lane_height),
-                    }
-                )
+            calibration_matches = self._save_ladder_bands(lane, matched_bands, template, user, delete_existing)
 
             # Step 6: Auto-create calibration if we have enough matches
             if len(calibration_matches) >= 3:
@@ -699,23 +539,13 @@ class BandDetectionService:
                     user=user,
                 )
 
-            processing_time = (time.time() - start_time) * 1000
-
+            result = self._guided_result(lane, matched_bands, profile, scaled_params, start_time)
             logger.info(
                 f"Lane {lane.lane_number}: template-guided detected "
                 f"{len(matched_bands)}/{len(expected_bands)} expected bands "
-                f"in {processing_time:.1f}ms"
+                f"in {result.processing_time_ms:.1f}ms"
             )
-
-            return BandDetectionResult(
-                lane_id=lane.pk,
-                lane_number=lane.lane_number,
-                bands=matched_bands,
-                profile=profile,
-                params_used=scaled_params,
-                success=True,
-                processing_time_ms=processing_time,
-            )
+            return result
 
         except Exception as e:
             logger.error(f"Template-guided detection failed for lane {lane.lane_number}: {e}")
@@ -729,6 +559,154 @@ class BandDetectionService:
                 error_message=str(e),
                 processing_time_ms=(time.time() - start_time) * 1000,
             )
+
+    @staticmethod
+    def _guided_result(lane: Lane, bands: list, profile, params, start_time: float) -> BandDetectionResult:
+        """The result of a template-guided run that went through, with ``bands`` (possibly none)."""
+        import time
+
+        return BandDetectionResult(
+            lane_id=lane.pk,
+            lane_number=lane.lane_number,
+            bands=bands,
+            profile=profile,
+            params_used=params,
+            success=True,
+            processing_time_ms=(time.time() - start_time) * 1000,
+        )
+
+    @staticmethod
+    def _pick_peak(rfs: list, used_indices: set, expected_rf: float, tolerance: float, anchor: str | None):
+        """
+        The peak a template band takes among the unused ones: ``(index, distance to expected_rf)``, or
+        ``(-1, inf)`` when none fits.
+
+        ``rfs``: the Rf of every detected peak, top to bottom. ``anchor``: "first" for the template's highest MW,
+        which takes the first unused peak (nothing bigger migrates above it); "last" for its lowest MW, which
+        takes the last unused peak (closest to the dye front); None for a middle band, which takes the closest
+        peak within ``tolerance``.
+        """
+        unused = [i for i in range(len(rfs)) if i not in used_indices]
+        if anchor is not None:
+            if not unused:
+                return -1, float("inf")
+            idx = unused[0] if anchor == "first" else unused[-1]
+            return idx, abs(rfs[idx] - expected_rf)
+
+        best_idx, best_distance = -1, float("inf")
+        for i in unused:
+            distance = abs(rfs[i] - expected_rf)
+            if distance <= tolerance and distance < best_distance:
+                best_idx, best_distance = i, distance
+        return best_idx, best_distance
+
+    def _match_template_bands(self, all_bands: list, expected_bands: list, lane: Lane) -> list:
+        """
+        The detected peaks that are the template's bands, each carrying its MW, template order and Rf.
+
+        ``expected_bands`` come in band order (highest MW first); a peak is given to one template band only.
+        """
+        lane_top = lane.y
+        lane_height = lane.height
+        rfs = [(band.position_y - lane_top) / lane_height for band in all_bands]
+
+        # Debug: Log all detected peaks with their Rf values
+        logger.info(
+            f"Lane {lane.lane_number}: Found {len(all_bands)} peaks, lane_top={lane_top}, lane_height={lane_height}"
+        )
+        for i, band in enumerate(all_bands):
+            logger.info(f"  Peak {i}: position_y={band.position_y}, Rf={rfs[i]:.4f}")
+
+        matched_bands = []
+        used_indices = set()
+        first_band_order = expected_bands[0].band_order  # Highest MW (top of gel)
+        last_band_order = expected_bands[-1].band_order  # Lowest MW (bottom of gel)
+
+        for template_band in expected_bands:
+            expected_rf = template_band.expected_rf
+            tolerance = template_band.expected_rf_tolerance
+            if template_band.band_order == first_band_order:
+                anchor = "first"
+            elif template_band.band_order == last_band_order:
+                anchor = "last"
+            else:
+                anchor = None
+
+            best_idx, best_distance = self._pick_peak(rfs, used_indices, expected_rf, tolerance, anchor)
+            if best_idx < 0:
+                logger.warning(
+                    f"  Template band {template_band.band_order} ({template_band.mw_kda} kDa): "
+                    f"expected_rf={expected_rf:.4f} ± {tolerance:.4f} -> NO MATCH FOUND"
+                )
+                continue
+
+            used_indices.add(best_idx)
+            best_band = all_bands[best_idx]
+            matched_rf = rfs[best_idx]
+            match_type = "ANCHOR" if anchor else "RF"
+            logger.info(
+                f"  Template band {template_band.band_order} ({template_band.mw_kda} kDa): "
+                f"expected_rf={expected_rf:.4f} -> "
+                f"MATCHED ({match_type}) peak {best_idx} at Rf={matched_rf:.4f} (dist={best_distance:.4f})"
+            )
+            # Store match info for calibration
+            best_band.estimated_mw_kda = template_band.mw_kda
+            best_band.template_band_order = template_band.band_order
+            best_band.matched_rf = matched_rf
+            matched_bands.append(best_band)
+        return matched_bands
+
+    @staticmethod
+    def _save_ladder_bands(
+        lane: Lane, matched_bands: list, template: LadderTemplate, user: User, delete_existing: bool
+    ):
+        """
+        Save the matched bands as the lane's MW_REFERENCE bands, after deleting its automatic ones when
+        ``delete_existing``. Returns the calibration match of each saved band.
+        """
+        from gel_analyzer.models import Band
+
+        if delete_existing:
+            deleted_count = Band.objects.filter(
+                lane=lane,
+                detection_source__in=[Band.DetectionSource.AUTO, Band.DetectionSource.SAM],
+            ).delete()[0]
+            if deleted_count > 0:
+                logger.debug(f"Deleted {deleted_count} existing bands from lane {lane.lane_number}")
+
+        calibration_matches = []
+        for i, detected_band in enumerate(matched_bands, start=1):
+            detection_source = Band.DetectionSource.SAM if detected_band.polygon else Band.DetectionSource.AUTO
+
+            band = Band.objects.create(
+                lane=lane,
+                band_number=i,
+                bbox_x=detected_band.bbox_x,
+                bbox_y=detected_band.bbox_y,
+                bbox_width=detected_band.bbox_width,
+                bbox_height=detected_band.bbox_height,
+                position_y=detected_band.position_y,
+                polygon=detected_band.polygon if detected_band.polygon else [],
+                confidence=detected_band.confidence,
+                detection_source=detection_source,
+                band_type=Band.BandType.MW_REFERENCE,  # Always MW_REFERENCE for ladder bands
+                estimated_mw_kda=detected_band.estimated_mw_kda,
+                mw_estimation_method=f"TEMPLATE:{template.code}",
+                intensity_raw=detected_band.intensity_raw,
+                intensity_peak=detected_band.intensity_peak,
+                area_pixels=detected_band.area_pixels,
+                created_by=user,
+            )
+            calibration_matches.append(
+                {
+                    "band_id": str(band.pk),
+                    "template_band_order": getattr(detected_band, "template_band_order", i),
+                    "mw_kda": detected_band.estimated_mw_kda,
+                    "position_y": detected_band.position_y,
+                    "rf": getattr(detected_band, "matched_rf", (detected_band.position_y - lane.y) / lane.height),
+                }
+            )
+        return calibration_matches
 
     def _auto_create_calibration(
         self,
