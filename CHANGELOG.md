@@ -9,6 +9,40 @@ For a human-readable explanation of each phase milestone, see `docs/specs/`.
 
 ---
 
+## [1.5.0](https://github.com/gmathy2104/phoresis/compare/v1.4.0...v1.5.0) (2026-12-11)
+
+
+### Features
+
+* **accounts:** a Users page where a superuser creates and updates accounts ([7e7be50](https://github.com/gmathy2104/phoresis/commit/7e7be500b95571b8e20434acae49670ce8e79800))
+* **accounts:** show how a new device trusts this Mac, behind a shared Caddy ([8f048e9](https://github.com/gmathy2104/phoresis/commit/8f048e9fe3eaac055e36d19f49cf846f98b652a4))
+* **dashboard:** a welcome page, the one page open without signing in ([67d0d1d](https://github.com/gmathy2104/phoresis/commit/67d0d1d7ec2da31029cf59f8907c4f33ec0603be))
+* **install:** make the lab user account optional ([de9d96f](https://github.com/gmathy2104/phoresis/commit/de9d96f430ade1a7de41258a8e01f3d93581b4f6))
+* **mac:** a public name, reached from the Internet through a tunnel ([bde4abe](https://github.com/gmathy2104/phoresis/commit/bde4abe42d2f9a10390b65a57ce923927887c1b7))
+* **mac:** join the socle at install ([8c8197a](https://github.com/gmathy2104/phoresis/commit/8c8197ae3c017df21c2d702ecea8989245bcb1f3))
+* **mac:** join the socle at install ([1f969be](https://github.com/gmathy2104/phoresis/commit/1f969bed3a469648dbd7d1ba02afa5fc730a575b))
+* **mac:** serve Phoresis from the Caddy of the app that holds port 443 ([678260b](https://github.com/gmathy2104/phoresis/commit/678260b90aacac6025852354355a0d8512a7501b))
+
+
+### Bug fixes
+
+* **docker:** apply the distribution's security updates at every image build ([0537f34](https://github.com/gmathy2104/phoresis/commit/0537f349170ba3e6e8fa4d85d40043864b5de222))
+* **mac:** ask for removable-volume access, not Full Disk Access ([e2851f8](https://github.com/gmathy2104/phoresis/commit/e2851f882b3e0061b8b9471df21a6ed51cd55bff))
+* **mac:** ask for removable-volume access, not Full Disk Access ([32f3c5d](https://github.com/gmathy2104/phoresis/commit/32f3c5d583847809cf0a2462d2ac2dbca0b150bc))
+* **mac:** find PostgreSQL's tools when Homebrew has not linked them ([0762a9d](https://github.com/gmathy2104/phoresis/commit/0762a9d6a1cc49663b4edbe140660cd75cdb08a3))
+* **mac:** update builds code that reached the folder without it ([4656470](https://github.com/gmathy2104/phoresis/commit/4656470789a9f7eb80923d5a6deb66a07f6e544c))
+* **mac:** update builds code that reached the folder without it ([2464394](https://github.com/gmathy2104/phoresis/commit/24643948f3262ef31bee00eb3f0c3a60d28920a1))
+
+
+### Refactoring
+
+* **gel_analyzer:** split four long functions; lizard audit; two dead scripts removed ([768aa02](https://github.com/gmathy2104/phoresis/commit/768aa0256ff08bb6f3eff8ca6755edec198161cc))
+* **gel_analyzer:** split four long, branchy functions into named steps ([39d1cbd](https://github.com/gmathy2104/phoresis/commit/39d1cbd4f48ded1570db6f09a5c295c45571ef54))
+* **gel-viewer:** _batchSave is its six steps by name ([48e9423](https://github.com/gmathy2104/phoresis/commit/48e94237733acb796f5f5eddd4ed3896261d8eb9))
+* **gel-viewer:** _batchSave is its six steps by name ([b252068](https://github.com/gmathy2104/phoresis/commit/b252068d59e1151d90cba1089cf26f5f6837d402))
+* **gel-viewer:** split _splitBand, lift the context menu's form focus, drop postprocess.js ([7a27192](https://github.com/gmathy2104/phoresis/commit/7a27192317523b56ccab4ea0e3e00d734b756ade))
+* **gel-viewer:** split _splitBand, lift the menu's form focus, drop postprocess.js ([612c28b](https://github.com/gmathy2104/phoresis/commit/612c28b5370e367e2ed503b89ace524cf5534be6))
+
 ## [1.4.0](https://github.com/gmathy2104/phoresis/compare/v1.3.0...v1.4.0) (2026-11-24)
 
 
