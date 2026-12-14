@@ -32,7 +32,9 @@ def public_error_text(logger, exc: BaseException, *, public: str, log: str, requ
 def _request_context(request) -> dict:
     user = getattr(request, "user", None)
     return {
-        "user": str(user) if user is not None and user.is_authenticated else None,
+        # The account itself, as ExceptionContextMiddleware binds it: ErrorLog.user is a foreign key, and the
+        # sink drops (silently) a row it cannot write.
+        "user": user if user is not None and user.is_authenticated else None,
         "request_path": request.path,
         "http_method": request.method,
         "client_ip": get_client_ip(request),
