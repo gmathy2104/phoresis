@@ -1,0 +1,75 @@
+{% load error_board_tags %}
+{% comment %}
+The panel of the errors page: the selected error (panel, of error_board.panel.detail), with s = the occurrence
+shown in full and resolution = its ErrorResolution, if any.
+{% endcomment %}
+<div class="erd-card-head">
+  {% erd_kind s.kind %}
+  <h2 class="erd-card-title erd-mono"><span class="erd-cut">{{ s.exception_type|default:'(no exception)' }}</span></h2>
+  <div class="erd-card-right">{% erd_status panel.status %}</div>
+</div>
+<div class="erd-actions">
+  {% if panel.unack %}
+  <form method="post" action="{% url 'dashboard:errors_action' %}">{% csrf_token %}
+    <input type="hidden" name="action" value="ack_group"><input type="hidden" name="key" value="{{ panel.key }}"><input type="hidden" name="return_query" value="{{ return_query }}">
+    <button type="submit" class="erd-btn erd-btn--ok" title="Every occurrence of this error nobody acknowledged, whatever the period"><i class="bi bi-check2-all" aria-hidden="true"></i>Acknowledge {{ panel.unack }}</button>
+  </form>
+  {% endif %}
+  {% if panel.status == 'resolved' %}
+  <form method="post" action="{% url 'dashboard:errors_action' %}">{% csrf_token %}
+    <input type="hidden" name="action" value="reopen"><input type="hidden" name="key" value="{{ panel.key }}"><input type="hidden" name="return_query" value="{{ return_query }}">
+    <button type="submit" class="erd-btn"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>Reopen</button>
+  </form>
+  {% else %}
+  <details class="erd-resolve">
+    <summary class="erd-btn"><i class="bi bi-check2-circle" aria-hidden="true"></i>Mark resolved</summary>
+    <form method="post" action="{% url 'dashboard:errors_action' %}" class="erd-resolve-form">{% csrf_token %}
+      <input type="hidden" name="action" value="resolve"><input type="hidden" name="key" value="{{ panel.key }}"><input type="hidden" name="return_query" value="{{ return_query }}">
+      <label for="erd-note">Note <span class="erd-muted">(optional: the fix, the commit, the version)</span></label>
+      <textarea id="erd-note" name="note" rows="2" maxlength="2000" placeholder="Fixed by a48a57e, in v1.4.1">{{ resolution.note|default:'' }}</textarea>
+      <p class="erd-muted">Its occurrences are acknowledged too. If it occurs again it reads <b>Came back</b>.</p>
+      <button type="submit" class="erd-btn erd-btn--primary"><i class="bi bi-check2-circle" aria-hidden="true"></i>Mark resolved</button>
+    </form>
+  </details>
+  {% endif %}
+</div>
+{% if resolution %}
+<p class="erd-resolution erd-resolution--{{ panel.status }}">
+  <i class="bi {% if panel.status == 'came_back' %}bi-arrow-repeat{% else %}bi-check2-circle{% endif %}" aria-hidden="true"></i>
+  {% if panel.status == 'came_back' %}Came back: it was resolved{% else %}Resolved{% endif %} by {{ resolution.resolved_by.username|default:'?' }} on {{ resolution.resolved_at|date:'j M Y, H:i' }}{% if resolution.note %} — {{ resolution.note }}{% endif %}
+</p>
+{% endif %}
+<dl class="erd-facts">
+  <div><dt>This period</dt><dd>{{ panel.n }} occurrence{{ panel.n|pluralize }} · {{ panel.n_users }} user{{ panel.n_users|pluralize }}</dd></div>
+  <div><dt>First seen · last</dt><dd>{{ panel.first_ever|date:'j M Y' }} · {{ panel.last_ever|erd_ago }}</dd></div>
+  <div class="erd-wide"><dt>Where</dt><dd class="erd-mono">{{ panel.where|default:'—' }}</dd></div>
+  {% if panel.places %}<div class="erd-wide"><dt>Pages · tasks</dt><dd>{% for p in panel.places %}<span class="erd-mono">{{ p.place }}</span> <span class="erd-muted">×{{ p.n }}</span>{% if not forloop.last %}, {% endif %}{% endfor %}</dd></div>{% endif %}
+  {% if panel.users %}<div class="erd-wide"><dt>Users</dt><dd>{% for u in panel.users %}{{ u.user__username }} <span class="erd-muted">×{{ u.n }}</span>{% if not forloop.last %}, {% endif %}{% endfor %}</dd></div>{% endif %}
+</dl>
+
+<h3 class="erd-h3">Occurrence of {{ s.timestamp|date:'D j M Y, H:i:s' }}</h3>
+<dl class="erd-facts">
+  <div><dt>Reference</dt><dd>{% if s.error_id %}<span class="erd-mono">{{ s.error_id }}</span> <button type="button" class="erd-iconbtn" data-erd-copy="{{ s.error_id }}" title="Copy the reference" aria-label="Copy the reference"><i class="bi bi-clipboard" aria-hidden="true"></i></button>{% else %}<span class="erd-muted" title="A reference is issued only when a user is shown the error">none</span>{% endif %}</dd></div>
+  <div><dt>User</dt><dd>{% include 'dashboard/_errors_user.html' with row=s %}</dd></div>
+  <div class="erd-wide"><dt>Source</dt><dd>{% erd_source s %}</dd></div>
+  <div><dt>Reviewed</dt><dd>{% if s.is_acknowledged %}by {{ s.acknowledged_by.username|default:'?' }}, {{ s.acknowledged_at|date:'j M H:i' }}{% else %}<span class="erd-muted">not yet</span>{% endif %}</dd></div>
+  {% if s.hostname or s.queue_name %}<div><dt>Worker</dt><dd class="erd-mono">{{ s.hostname|default:'' }}{% if s.queue_name %} · {{ s.queue_name }}{% endif %}</dd></div>{% endif %}
+</dl>
+<p class="erd-message">{{ s.message }}</p>
+{% if s.exception_text %}<pre class="erd-tb">{{ s.exception_text }}</pre>{% else %}<p class="erd-note">No traceback: this row was logged without an exception.</p>{% endif %}
+{% if s.request_data or s.task_args or s.task_kwargs %}
+<details class="erd-more">
+  <summary>{% if s.request_data %}Request parameters{% else %}Task arguments{% endif %}</summary>
+  <pre class="erd-tb">{% if s.request_data %}{{ s.request_data|erd_json }}{% else %}args: {{ s.task_args|erd_json }}
+kwargs: {{ s.task_kwargs|erd_json }}{% endif %}</pre>
+</details>
+{% endif %}
+
+<h3 class="erd-h3">Latest occurrences <span class="erd-muted">{{ panel.occurrences|length }} of {{ panel.n }} in this period</span></h3>
+<ul class="erd-occ">
+  {% for o in panel.occurrences %}
+  <li><a href="?{{ panel.query }}{% if panel.query %}&amp;{% endif %}o={{ o.pk }}#erd-detail"{% if o.pk == s.pk %} aria-current="true"{% endif %}>{% erd_kind o.kind %}<span class="erd-nowrap">{{ o.timestamp|date:'j M, H:i' }}</span><span class="erd-mono erd-cut">{{ o.error_id|default:'' }}</span><span class="erd-cut">{% include 'dashboard/_errors_user.html' with row=o %}</span>{% if o.is_acknowledged %}<i class="bi bi-check2 erd-acked" title="Acknowledged" aria-label="Acknowledged"></i>{% endif %}</a></li>
+  {% empty %}
+  <li class="erd-muted">None in this period.</li>
+  {% endfor %}
+</ul>

@@ -1,0 +1,11 @@
+{% comment %}The foot of the errors list: which rows, and the pages. page = a Paginator page, count, noun; pager_query = the address without its page.{% endcomment %}
+<div class="erd-card-foot">
+  <span>{% if count %}{{ page.start_index }}–{{ page.end_index }} of {{ count }} {{ noun }}{{ count|pluralize }}{% else %}0 {{ noun }}s{% endif %}</span>
+  {% if page.paginator.num_pages > 1 %}
+  <nav class="erd-pager" aria-label="Pages">
+    {% if page.has_previous %}<a class="erd-btn erd-btn--sm" href="?{{ pager_query }}{% if pager_query %}&amp;{% endif %}page={{ page.previous_page_number }}"><i class="bi bi-chevron-left" aria-hidden="true"></i>Previous</a>{% endif %}
+    <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+    {% if page.has_next %}<a class="erd-btn erd-btn--sm" href="?{{ pager_query }}{% if pager_query %}&amp;{% endif %}page={{ page.next_page_number }}">Next<i class="bi bi-chevron-right" aria-hidden="true"></i></a>{% endif %}
+  </nav>
+  {% endif %}
+</div>

@@ -1,0 +1,27 @@
+{% load error_board_tags %}
+{% comment %}The "Grouped by error" tab of the errors page: one line per error (group_page holds dicts of error_board.rows.groups).{% endcomment %}
+{% if group_page.object_list %}
+<div class="erd-table-wrap"><table class="erd-table">
+  <thead><tr><th>Kind</th><th>Error</th><th>App</th><th class="erd-r">{% if filters.days == 1 %}24 h{% else %}{{ filters.days }} d{% endif %}</th><th class="erd-r">Users</th><th>Last</th><th>Status</th></tr></thead>
+  <tbody>
+  {% for g in group_page.object_list %}
+    <tr class="erd-row{% if g.key == selected_key %} is-current{% endif %}" data-erd-href="?{{ g.select_query }}#erd-detail">
+      <td>{% erd_kind g.kind %}</td>
+      <td class="erd-errcell">
+        <a class="erd-rowlink erd-mono" href="?{{ g.select_query }}#erd-detail">{{ g.sample.exception_type|default:'(no exception)' }}</a>
+        <span class="erd-sub erd-cut" title="{{ g.sample.message|truncatechars:600 }}">{{ g.sample.message|truncatechars:200 }}</span>
+        <span class="erd-sub erd-mono erd-cut">{{ g.where }}</span>
+      </td>
+      <td class="erd-nowrap">{{ g.sample.app_label|default:'—' }}</td>
+      <td class="erd-r"><span class="erd-count"><svg class="erd-spark" viewBox="0 0 64 18" width="64" height="18" aria-hidden="true"><polyline points="{{ g.spark }}"/></svg><b>{{ g.n }}</b></span>{% if g.unack %}<span class="erd-sub">{{ g.unack }} to review</span>{% endif %}</td>
+      <td class="erd-r">{% if g.users %}{{ g.users }}{% else %}<span class="erd-muted">—</span>{% endif %}</td>
+      <td class="erd-nowrap" title="{{ g.last|date:'D j M Y, H:i' }}">{{ g.last|erd_ago }}</td>
+      <td>{% erd_status g.status %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% else %}
+<p class="erd-empty"><i class="bi bi-shield-check" aria-hidden="true"></i>{% if filters.narrowing %}No error matches these filters.{% elif total_errors %}Every error of this period is marked resolved.{% else %}No error in this period.{% endif %}</p>
+{% endif %}
+{% include 'dashboard/_errors_pager.html' with page=group_page count=group_count noun='error' %}

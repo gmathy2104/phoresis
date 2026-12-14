@@ -1,0 +1,165 @@
+/* The errors page (dashboard/templates/dashboard/errors.html): prefix .erd-. Every colour is a token of
+   phoresis_ui/css/tokens.css, so light | dark needs no rule of its own. Layout: tiles, the per-day chart, then the
+   list and the panel of the selected error side by side from 1280 px (the panel sticks under the top bar), one
+   above the other below. Adapted from ds-hub-django's base/css/error_dashboard.css. */
+
+.erd { --erd-soft: color-mix(in srgb, var(--color-accent-500) 12%, transparent); --erd-inset: color-mix(in srgb, var(--color-text) 4%, var(--color-surface)); display: flex; flex-direction: column; gap: 16px; font-size: 13px; }
+.erd a { text-decoration: none; }
+.erd-muted { color: var(--color-text-muted); }
+.erd-mono { font-family: var(--font-mono); font-size: 0.92em; }
+.erd-sub { display: block; margin-top: 2px; font-size: 12px; color: var(--color-text-muted); }
+.erd-cut { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.erd-nowrap { white-space: nowrap; }
+.erd-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* ── head ─────────────────────────────────────────────── */
+.erd-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.erd-head h1 { font-size: 24px; font-weight: 600; }
+.erd-head p { margin-top: 2px; font-size: 14px; color: var(--color-text-muted); }
+/* the outcome of an action, at the top of the panel: where the page lands after one (#erd-detail) */
+.erd-notice { padding: 8px 14px; border-bottom: 1px solid var(--color-border); background: color-mix(in srgb, var(--color-success) 10%, transparent); }
+
+/* ── cards, buttons, pills ────────────────────────────── */
+.erd-card { min-width: 0; border: 1px solid var(--color-border); border-radius: var(--radius); background: var(--color-surface); box-shadow: var(--shadow-sm); }
+.erd-card-head { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--color-border); }
+.erd-card-title { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; }
+.erd-card-right { display: flex; align-items: center; gap: 12px; margin-left: auto; }
+.erd-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 14px; border-top: 1px solid var(--color-border); font-size: 12px; color: var(--color-text-muted); }
+.erd-empty { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 28px 14px; color: var(--color-text-muted); }
+.erd-btn { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-text); font-size: 12.5px; font-weight: 500; white-space: nowrap; cursor: pointer; }
+.erd-btn:hover { background: var(--color-surface-elevated); border-color: var(--color-text-muted); }
+.erd-btn--sm { height: 26px; padding: 0 8px; font-size: 12px; }
+.erd-btn--ok { color: var(--color-success); }
+.erd-btn--primary { border-color: var(--color-accent-600); background: var(--color-accent-600); color: #fff; }
+.erd-btn--primary:hover { border-color: var(--color-accent-700); background: var(--color-accent-700); }
+.erd-iconbtn { padding: 2px 4px; border-radius: 4px; color: var(--color-text-muted); cursor: pointer; }
+.erd-iconbtn:hover { background: var(--color-surface-elevated); color: var(--color-text); }
+.erd-pill { font-size: 12px; font-weight: 600; white-space: nowrap; }
+.erd-pill--danger { color: var(--color-danger); }
+.erd-pill--warn { color: var(--color-warning); }
+.erd-pill--muted { color: var(--color-text-muted); }
+
+/* ── segmented links (period, kind, status, sort) ─────── */
+.erd-seg { display: inline-flex; padding: 2px; border: 1px solid var(--color-border); border-radius: 7px; background: var(--erd-inset); }
+.erd-seg a { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 5px; font-size: 12px; font-weight: 550; white-space: nowrap; color: var(--color-text-muted); }
+.erd-seg a:hover { color: var(--color-text); }
+.erd-seg a[aria-current="true"] { background: var(--color-surface); color: var(--color-text); box-shadow: 0 0 0 1px var(--color-border); }
+.erd-seg--sm a { height: 22px; padding: 0 8px; font-size: 11.5px; }
+
+/* ── tiles: each one is a filter, the one on is outlined ── */
+.erd-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+.erd-kpi { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border: 1px solid var(--color-border); border-radius: var(--radius); background: var(--color-surface); box-shadow: var(--shadow-sm); color: inherit; }
+.erd-kpi:hover { border-color: var(--color-text-muted); }
+.erd-kpi[aria-current="true"] { border-color: var(--color-accent-500); box-shadow: inset 0 0 0 1px var(--color-accent-500); }
+.erd-kpi-label { display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 500; color: var(--color-text-muted); }
+.erd-kpi-value { font-size: 28px; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.erd-kpi-sub { font-size: 12px; color: var(--color-text-muted); }
+.erd-kpi--crash .erd-kpi-label i { color: var(--color-danger); }
+.erd-kpi--logged .erd-kpi-label i, .erd-kpi--open .erd-kpi-label i { color: var(--color-warning); }
+.erd-kpi--handled .erd-kpi-label i { color: var(--color-success); }
+.erd-kpi--review .erd-kpi-label i { color: var(--color-accent-500); }
+.erd-up { color: var(--color-danger); }
+.erd-down { color: var(--color-success); }
+.erd-warn { color: var(--color-warning); }
+
+/* ── kind badge (500 / E / H) ─────────────────────────── */
+.erd-kind { display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 32px; height: 19px; padding: 0 6px; border-radius: 999px; font-size: 10.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.erd-kind--crash { color: var(--color-danger); background: color-mix(in srgb, var(--color-danger) 14%, transparent); }
+.erd-kind--logged { color: var(--color-warning); background: color-mix(in srgb, var(--color-warning) 16%, transparent); }
+.erd-kind--handled { color: var(--color-success); background: color-mix(in srgb, var(--color-success) 14%, transparent); }
+
+/* ── the chart: stacked columns, crashes on the axis ───── */
+.erd-chart { display: flex; gap: 8px; height: 160px; padding: 14px 14px 6px; }
+.erd-axis { display: flex; flex-direction: column; justify-content: space-between; padding-bottom: 18px; font-size: 10.5px; color: var(--color-text-muted); font-variant-numeric: tabular-nums; text-align: right; }
+.erd-cols { flex: 1; min-width: 0; display: flex; gap: 3px; }
+.erd-col { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
+.erd-stack { flex: 1; display: flex; flex-direction: column-reverse; gap: 1px; border-bottom: 1px solid var(--color-border); }
+.erd-part { display: block; width: 100%; min-height: 2px; border-radius: 2px 2px 0 0; opacity: 0.88; }
+.erd-col:hover .erd-part { opacity: 1; }
+.erd-part--crash, .erd-sw--crash { background: var(--color-danger); }
+.erd-part--logged, .erd-sw--logged { background: var(--color-warning); }
+.erd-part--handled, .erd-sw--handled { background: var(--color-success); }
+.erd-col-lbl { height: 18px; padding-top: 4px; overflow: visible; font-size: 10.5px; white-space: nowrap; color: var(--color-text-muted); }
+.erd-legend span { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--color-text-muted); }
+.erd-sw { display: inline-block; width: 9px; height: 9px; border-radius: 2px; }
+.erd-chart-table > summary { padding: 4px 14px 10px; font-size: 11.5px; color: var(--color-text-muted); cursor: pointer; }
+
+/* ── tables ───────────────────────────────────────────── */
+.erd-table-wrap { overflow-x: auto; }
+.erd-table { width: 100%; border-collapse: collapse; }
+.erd-table th { padding: 8px 12px; text-align: left; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--color-text-muted); white-space: nowrap; }
+.erd-table td { padding: 9px 12px; border-top: 1px solid var(--color-border); vertical-align: top; }
+.erd-table .erd-r { text-align: right; font-variant-numeric: tabular-nums; }
+.erd-table .erd-c { text-align: center; }
+.erd-row { cursor: pointer; }
+.erd-row:hover td { background: var(--erd-inset); }
+.erd-row.is-current td { background: var(--erd-soft); }
+.erd-row.is-current td:first-child { box-shadow: inset 2px 0 0 var(--color-accent-500); }
+/* takes the width the other columns leave, and cuts its lines instead of widening the table */
+.erd-errcell { width: 100%; min-width: 220px; max-width: 0; }
+.erd-rowlink { color: var(--color-text); font-weight: 600; }
+.erd-rowlink:hover { text-decoration: underline; }
+.erd-count { display: inline-flex; align-items: center; gap: 6px; }
+.erd-spark polyline { fill: none; stroke: var(--color-accent-500); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+.erd-src { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.erd-src i { margin-right: 5px; color: var(--color-text-muted); }
+.erd-src b { font-weight: 600; }
+.erd-srccell { max-width: 220px; overflow: hidden; }
+.erd-acked { color: var(--color-success); }
+.erd-pager { display: flex; align-items: center; gap: 8px; }
+
+/* ── list and panel ───────────────────────────────────── */
+.erd-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (min-width: 1280px) {
+  .erd-main { grid-template-columns: minmax(0, 1fr) minmax(400px, 38%); }
+  .erd-panel { position: sticky; top: 76px; max-height: calc(100vh - 92px); overflow: auto; }
+}
+.erd-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 14px; border-bottom: 1px solid var(--color-border); }
+.erd-search { flex: 1 1 240px; display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 10px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--erd-inset); color: var(--color-text-muted); }
+.erd-search:focus-within { border-color: var(--color-accent-500); }
+.erd-search input { flex: 1; min-width: 0; padding: 0; border: 0; background: transparent; color: var(--color-text); font-size: 13px; outline: none; box-shadow: none; }
+.erd-select { height: 30px; padding: 0 28px 0 10px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background-color: var(--color-surface); color: var(--color-text); font-size: 12.5px; }
+.erd-check { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--color-text-muted); cursor: pointer; }
+.erd-clear { margin-left: auto; font-size: 12px; color: var(--color-accent-600); }
+.erd-clear:hover { text-decoration: underline; }
+.erd-tabbar { display: flex; align-items: center; gap: 10px; padding: 0 14px; border-bottom: 1px solid var(--color-border); }
+.erd-tabs { flex: 1; display: flex; gap: 16px; }
+.erd-tab { display: inline-flex; align-items: center; gap: 6px; padding: 10px 0; border-bottom: 2px solid transparent; margin-bottom: -1px; font-weight: 550; color: var(--color-text-muted); }
+.erd-tab:hover { color: var(--color-text); }
+.erd-tab[aria-current="page"] { color: var(--color-text); border-bottom-color: var(--color-accent-500); }
+.erd-tab-count { padding: 0 6px; border-radius: 999px; background: var(--erd-inset); font-size: 11px; font-variant-numeric: tabular-nums; }
+
+/* ── the panel of the selected error ──────────────────── */
+.erd-panel .erd-card-title { flex: 1; min-width: 0; }
+.erd-actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px; padding: 10px 14px; border-bottom: 1px solid var(--color-border); }
+.erd-resolve > summary { list-style: none; }
+.erd-resolve > summary::-webkit-details-marker { display: none; }
+.erd-resolve[open] { flex-basis: 100%; order: 5; }
+.erd-resolve-form { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; padding: 10px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--erd-inset); font-size: 12px; }
+.erd-resolve-form textarea { width: 100%; padding: 6px 8px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-text); font: inherit; resize: vertical; }
+.erd-resolve-form button { align-self: flex-start; }
+.erd-resolution { padding: 8px 14px; border-bottom: 1px solid var(--color-border); font-size: 12px; color: var(--color-text-muted); overflow-wrap: anywhere; }
+.erd-resolution--came_back { color: var(--color-warning); background: color-mix(in srgb, var(--color-warning) 10%, transparent); }
+.erd-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; padding: 10px 14px; }
+.erd-facts .erd-wide { grid-column: 1 / -1; }
+.erd-facts dt { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--color-text-muted); }
+.erd-facts dd { margin-top: 2px; min-width: 0; overflow-wrap: anywhere; font-size: 12.5px; }
+.erd-h3 { padding: 10px 14px 0; border-top: 1px solid var(--color-border); font-size: 12.5px; font-weight: 600; }
+.erd-h3 .erd-muted { font-weight: 400; }
+.erd-message { margin: 0 14px 8px; font-size: 12.5px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.erd-tb { margin: 0 14px 10px; padding: 8px 10px; max-height: 340px; overflow: auto; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--erd-inset); font: 11.5px/1.45 var(--font-mono); white-space: pre; }
+.erd-note { margin: 0 14px 10px; font-size: 12px; color: var(--color-text-muted); }
+.erd-more > summary { padding: 0 14px 8px; font-size: 11.5px; color: var(--color-text-muted); cursor: pointer; }
+.erd-occ { padding: 6px 8px 10px; }
+.erd-occ a { display: grid; grid-template-columns: 36px 86px minmax(0, 1fr) minmax(0, 0.8fr) 16px; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 4px; font-size: 12px; color: var(--color-text); }
+.erd-occ a:hover { background: var(--erd-inset); }
+.erd-occ a[aria-current="true"] { background: var(--erd-soft); }
+.erd-occ li.erd-muted { padding: 5px 6px; font-size: 12px; }
+
+@media (max-width: 768px) {
+  .erd-chart { height: 120px; }
+  .erd-col:nth-child(even) .erd-col-lbl { visibility: hidden; }
+  .erd-facts { grid-template-columns: minmax(0, 1fr); }
+  .erd-srccell { max-width: none; }
+  .erd-tabbar { flex-wrap: wrap; padding-bottom: 6px; }
+}

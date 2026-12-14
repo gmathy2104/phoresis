@@ -47,6 +47,9 @@
                 <a href="{% url 'accounts:user_list' %}" class="flex items-center gap-2 px-3 py-2 text-sm hover:bg-surface-elevated">
                     {% icon "users" size=14 %} Users
                 </a>
+                <a href="{% url 'dashboard:errors' %}" class="flex items-center gap-2 px-3 py-2 text-sm hover:bg-surface-elevated">
+                    {% icon "alert-triangle" size=14 %} Errors
+                </a>
                 {% endif %}
                 <form method="post" action="{% url 'accounts:logout' %}" class="border-t border-border">
                     {% csrf_token %}
