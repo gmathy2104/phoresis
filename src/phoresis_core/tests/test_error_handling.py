@@ -91,3 +91,26 @@ def test_exception_middleware_attaches_error_context_to_request(rf) -> None:
     assert ctx["http_method"] == "GET"
     assert ctx["request_path"] == "/some/path/"
     assert re.fullmatch(r"PHOR-\d{8}-[A-F0-9]{6}", ctx["error_id"])
+
+
+@pytest.mark.django_db
+def test_a_handled_error_of_a_signed_in_request_is_written_with_its_user(rf) -> None:
+    """The sink swallows what it cannot write: a user passed as text was a row never written."""
+    from accounts.tests.factories import UserFactory
+    from phoresis_core.error_handling.helpers import public_error_text
+    from phoresis_core.logging_config import get_logger
+
+    request = rf.post("/api/crop/")
+    request.user = UserFactory(username="marie")
+    try:
+        raise ValueError("secret path /srv/x")
+    except ValueError as exc:
+        text = public_error_text(
+            get_logger(__name__), exc, public="The crop failed.", log="Crop failed", request=request
+        )
+
+    row = ErrorLog.objects.get(is_handled=True)
+    assert row.user == request.user
+    assert row.error_id in text
+    assert "secret" not in text
+    assert (row.request_path, row.http_method, row.exception_type) == ("/api/crop/", "POST", "ValueError")

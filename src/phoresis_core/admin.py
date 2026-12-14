@@ -2,7 +2,7 @@
 
 from django.contrib import admin
 
-from .models import ArchivedMediaFile, ErrorLog
+from .models import ArchivedMediaFile, ErrorLog, ErrorResolution
 
 
 @admin.register(ErrorLog)
@@ -14,6 +14,15 @@ class ErrorLogAdmin(admin.ModelAdmin):
     readonly_fields = tuple(
         f.name for f in ErrorLog._meta.fields if f.name not in ("is_acknowledged", "acknowledged_by", "acknowledged_at")
     )
+
+
+@admin.register(ErrorResolution)
+class ErrorResolutionAdmin(admin.ModelAdmin):
+    """Written by the errors page (dashboard/errors.py); here to read them, or to delete one by hand."""
+
+    list_display = ("error_key", "resolved_at", "resolved_by", "note")
+    search_fields = ("error_key", "note")
+    readonly_fields = ("error_key", "resolved_at", "resolved_by")
 
 
 @admin.register(ArchivedMediaFile)

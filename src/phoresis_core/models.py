@@ -1,4 +1,4 @@
-"""Core models — `ErrorLog` for error persistence."""
+"""Core models — `ErrorLog` for error persistence, `ErrorResolution` for the errors page, the archived media."""
 
 from __future__ import annotations
 
@@ -97,6 +97,32 @@ class ErrorLog(models.Model):
         if self.error_id:
             return f"[{self.error_id}] {self.level} – {self.message[:60]}"
         return f"[{self.level}] {self.timestamp} – {self.message[:80]}"
+
+
+class ErrorResolution(models.Model):
+    """An error somebody marked resolved on the errors page (``phoresis_core.error_board``).
+
+    One row per error, an error being the ``ErrorLog`` rows that share a key (``error_board.rows.GROUP_KEY``).
+    The row existing is the resolution: reopening deletes it. An occurrence newer than ``resolved_at``
+    makes the error read "came back", without anything being written.
+    """
+
+    error_key = models.CharField(max_length=64, unique=True)
+    resolved_at = models.DateTimeField(default=now)
+    resolved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="resolved_errors",
+    )
+    note = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["-resolved_at"]
+
+    def __str__(self) -> str:
+        return f"{self.error_key} resolved {self.resolved_at:%Y-%m-%d}"
 
 
 class ArchivedMediaFile(models.Model):

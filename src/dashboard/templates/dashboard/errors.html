@@ -1,0 +1,129 @@
+{% extends 'components/app_base.html' %}
+{% load static error_board_tags %}
+{% comment %}
+The errors page (/errors/, superusers). Everything it shows comes from phoresis_core.error_board.page.dashboard;
+every filter is in the address, and the actions post to dashboard:errors_action with the address to come back to
+(return_query). One line per error, the selected one in the panel at the right, Mark resolved with a note.
+Styles: dashboard/css/errors.css (.erd-). Adapted from ds-hub-django's base/error_dashboard.html.
+{% endcomment %}
+
+{% block title %}Errors — Phoresis{% endblock %}
+
+{% block head %}<link rel="stylesheet" href="{% static 'dashboard/css/errors.css' %}">{% endblock %}
+
+{% block content %}
+<div class="erd">
+  <header class="erd-head">
+    <div>
+      <h1>Errors</h1>
+      <p>What broke on this Phoresis. Only superusers see this page.</p>
+    </div>
+    <nav class="erd-seg" aria-label="Period">{% for w in windows %}<a href="?{{ w.query }}"{% if w.on %} aria-current="true"{% endif %}>{{ w.label }}</a>{% endfor %}</nav>
+  </header>
+
+  <div class="erd-kpis">
+    <a class="erd-kpi erd-kpi--crash" href="?{{ kinds.0.query }}"{% if filters.kind == 'crash' %} aria-current="true"{% endif %} title="A page a user saw break: the row the exception middleware writes, with the PHOR- reference the 500 page shows">
+      <span class="erd-kpi-label"><i class="bi bi-bug" aria-hidden="true"></i>Crashes (500)</span>
+      <span class="erd-kpi-value">{{ crash_errors }}</span>
+      <span class="erd-kpi-sub{% if crash_trend > 0 %} erd-up{% elif crash_trend < 0 %} erd-down{% endif %}">{% if crash_trend > 0 %}+{{ crash_trend }}{% elif crash_trend < 0 %}{{ crash_trend }}{% else %}as many as{% endif %} vs the {% if filters.days == 1 %}24 hours{% else %}{{ filters.days }} days{% endif %} before</span>
+    </a>
+    <a class="erd-kpi erd-kpi--logged" href="?{{ kinds.1.query }}"{% if filters.kind == 'logged' %} aria-current="true"{% endif %} title="Code that wrote ERROR without breaking a page: a background task, a logger call">
+      <span class="erd-kpi-label"><i class="bi bi-journal-x" aria-hidden="true"></i>Logged errors</span>
+      <span class="erd-kpi-value">{{ logged_errors }}</span>
+      <span class="erd-kpi-sub">no page broke</span>
+    </a>
+    <a class="erd-kpi erd-kpi--handled" href="?{{ kinds.2.query }}"{% if filters.kind == 'handled' %} aria-current="true"{% endif %} title="A view caught the failure, told the user what failed and gave a reference">
+      <span class="erd-kpi-label"><i class="bi bi-shield-check" aria-hidden="true"></i>Handled</span>
+      <span class="erd-kpi-value">{{ handled_errors }}</span>
+      <span class="erd-kpi-sub">the page went on</span>
+    </a>
+    <a class="erd-kpi erd-kpi--review" href="?{{ review_query }}"{% if filters.review %} aria-current="true"{% endif %} title="Occurrences nobody acknowledged yet">
+      <span class="erd-kpi-label"><i class="bi bi-eye" aria-hidden="true"></i>To review</span>
+      <span class="erd-kpi-value">{{ unacknowledged_errors }}</span>
+      <span class="erd-kpi-sub">not acknowledged</span>
+    </a>
+    <a class="erd-kpi erd-kpi--open" href="?{{ open_query }}"{% if filters.status == 'open' and not filters.narrowing %} aria-current="true"{% endif %} title="Errors of this period nobody marked resolved, and resolved ones that occurred again">
+      <span class="erd-kpi-label"><i class="bi bi-arrow-repeat" aria-hidden="true"></i>Open errors</span>
+      <span class="erd-kpi-value">{{ open_groups }}</span>
+      <span class="erd-kpi-sub{% if came_back %} erd-warn{% endif %}">{% if came_back %}{{ came_back }} came back{% else %}none came back{% endif %}</span>
+    </a>
+  </div>
+
+  <section class="erd-card" aria-label="Errors per {% if chart.hours %}hour{% else %}day{% endif %}">
+    <div class="erd-card-head">
+      <h2 class="erd-card-title"><i class="bi bi-bar-chart" aria-hidden="true"></i>Per {% if chart.hours %}hour{% else %}day{% endif %}</h2>
+      <span class="erd-muted">since {{ start|date:'D j M, H:i' }}</span>
+      <div class="erd-card-right erd-legend">
+        <span><i class="erd-sw erd-sw--crash" aria-hidden="true"></i>500</span>
+        <span><i class="erd-sw erd-sw--logged" aria-hidden="true"></i>Logged</span>
+        <span><i class="erd-sw erd-sw--handled" aria-hidden="true"></i>Handled</span>
+      </div>
+    </div>
+    {% if chart.top %}
+    <div class="erd-chart">
+      <div class="erd-axis" aria-hidden="true"><span>{{ chart.top }}</span><span>0</span></div>
+      <div class="erd-cols">
+        {% for b in chart.bars %}
+        <div class="erd-col" title="{{ b.long }}: {{ b.total }} error{{ b.total|pluralize }}{% for kind, n, pct in b.parts %} · {{ kind }} {{ n }}{% endfor %}">
+          <div class="erd-stack">{% for kind, n, pct in b.parts %}<span class="erd-part erd-part--{{ kind }}" style="height:{{ pct|stringformat:'.2f' }}%"></span>{% endfor %}</div>
+          <span class="erd-col-lbl">{% if b.show_label %}{{ b.label }}{% endif %}</span>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    <details class="erd-chart-table">
+      <summary>The same numbers as a table</summary>
+      <div class="erd-table-wrap"><table class="erd-table">
+        <thead><tr><th>{% if chart.hours %}Hour{% else %}Day{% endif %}</th><th class="erd-r">500</th><th class="erd-r">Logged</th><th class="erd-r">Handled</th><th class="erd-r">Total</th></tr></thead>
+        <tbody>{% for b in chart.bars %}{% if b.total %}<tr><td>{{ b.long }}</td><td class="erd-r">{{ b.crash }}</td><td class="erd-r">{{ b.logged }}</td><td class="erd-r">{{ b.handled }}</td><td class="erd-r"><b>{{ b.total }}</b></td></tr>{% endif %}{% endfor %}</tbody>
+      </table></div>
+    </details>
+    {% else %}
+    <p class="erd-empty"><i class="bi bi-shield-check" aria-hidden="true"></i>No error in this period{% if filters.source or filters.app or filters.q %} with these filters{% endif %}.</p>
+    {% endif %}
+  </section>
+
+  <div class="erd-main">
+    <section class="erd-card" aria-label="Errors">
+      <form class="erd-filters" method="get" role="search">
+        <label class="erd-search"><i class="bi bi-search" aria-hidden="true"></i><input type="search" name="q" value="{{ filters.q }}" placeholder="Message, PHOR- reference, exception, path, task" aria-label="Search the errors"></label>
+        <nav class="erd-seg" aria-label="Kind"><a href="?{{ all_kinds_query }}"{% if not filters.kind %} aria-current="true"{% endif %}>All</a>{% for k in kinds %}<a href="?{{ k.query }}"{% if k.on %} aria-current="true"{% endif %} title="{{ k.label }}">{{ k.badge }}</a>{% endfor %}</nav>
+        <select class="erd-select" name="source" aria-label="Source" data-erd-autosubmit>
+          <option value="">Every source</option>
+          {% for value, label in source_choices %}<option value="{{ value }}"{% if value == filters.source %} selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+        <select class="erd-select" name="app" aria-label="App" data-erd-autosubmit>
+          <option value="">Every app</option>
+          {% for app in available_apps %}<option value="{{ app }}"{% if app == filters.app %} selected{% endif %}>{{ app }}</option>{% endfor %}
+        </select>
+        <nav class="erd-seg" aria-label="Status">{% for s in statuses %}<a href="?{{ s.query }}"{% if s.on %} aria-current="true"{% endif %}>{{ s.label }}</a>{% endfor %}</nav>
+        <label class="erd-check" title="Only the errors with an occurrence nobody acknowledged"><input type="checkbox" name="review" value="1"{% if filters.review %} checked{% endif %} data-erd-autosubmit>To review only</label>
+        {% if filters.days != 7 %}<input type="hidden" name="days" value="{{ filters.days }}">{% endif %}
+        {% if filters.kind %}<input type="hidden" name="kind" value="{{ filters.kind }}">{% endif %}
+        {% if filters.status != 'open' %}<input type="hidden" name="status" value="{{ filters.status }}">{% endif %}
+        {% if filters.sort != 'last' %}<input type="hidden" name="sort" value="{{ filters.sort }}">{% endif %}
+        {% if filters.tab != 'groups' %}<input type="hidden" name="tab" value="{{ filters.tab }}">{% endif %}
+        <button type="submit" class="erd-sr">Search</button>
+        {% if filters.narrowing %}<a class="erd-clear" href="?{{ clear_query }}">Clear filters</a>{% endif %}
+      </form>
+
+      <div class="erd-tabbar">
+        <nav class="erd-tabs" aria-label="View">
+          {% for t in tabs %}<a class="erd-tab" href="?{{ t.query }}"{% if t.on %} aria-current="page"{% endif %}>{{ t.label }} <span class="erd-tab-count">{% if t.key == 'groups' %}{{ group_count }}{% else %}{{ row_count }}{% endif %}</span></a>{% endfor %}
+        </nav>
+        {% if filters.tab == 'groups' %}<nav class="erd-seg erd-seg--sm" aria-label="Sort">{% for s in sorts %}<a href="?{{ s.query }}"{% if s.on %} aria-current="true"{% endif %}>{{ s.label }}</a>{% endfor %}</nav>{% endif %}
+      </div>
+
+      {% if filters.tab == 'groups' %}{% include 'dashboard/_errors_groups.html' %}{% else %}{% include 'dashboard/_errors_rows.html' %}{% endif %}
+    </section>
+
+    <aside class="erd-card erd-panel" id="erd-detail" aria-label="The selected error">
+      {% if notice %}<p class="erd-notice" role="status">{{ notice }}</p>{% endif %}
+      {% if panel %}{% include 'dashboard/_errors_panel.html' with s=panel.shown resolution=panel.resolution %}
+      {% else %}<p class="erd-empty"><i class="bi bi-cursor" aria-hidden="true"></i>Pick an error to see its detail here.</p>{% endif %}
+    </aside>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}<script src="{% static 'dashboard/js/errors.js' %}" defer></script>{% endblock %}

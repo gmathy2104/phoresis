@@ -1,0 +1,25 @@
+{% load error_board_tags %}
+{% comment %}The "Every occurrence" tab of the errors page: one line per ErrorLog row (row_page).{% endcomment %}
+{% if row_page.object_list %}
+<div class="erd-table-wrap"><table class="erd-table">
+  <thead><tr><th>Kind</th><th>When</th><th>Error</th><th>Source</th><th>User</th><th class="erd-c">Reviewed</th></tr></thead>
+  <tbody>
+  {% for r in row_page.object_list %}
+    <tr class="erd-row{% if panel and r.pk == panel.shown.pk %} is-current{% endif %}" data-erd-href="?{{ row_select_query }}{% if row_select_query %}&amp;{% endif %}o={{ r.pk }}#erd-detail">
+      <td>{% erd_kind r.kind %}</td>
+      <td class="erd-nowrap">{{ r.timestamp|date:'j M, H:i' }}{% if r.error_id %}<span class="erd-sub erd-mono">{{ r.error_id }}</span>{% endif %}</td>
+      <td class="erd-errcell"><a class="erd-rowlink erd-mono" href="?{{ row_select_query }}{% if row_select_query %}&amp;{% endif %}o={{ r.pk }}#erd-detail">{{ r.exception_type|default:'(no exception)' }}</a><span class="erd-sub erd-cut">{{ r.message|truncatechars:200 }}</span></td>
+      <td class="erd-srccell">{% erd_source r %}</td>
+      <td class="erd-nowrap">{% include 'dashboard/_errors_user.html' with row=r %}</td>
+      <td class="erd-c">
+        {% if r.is_acknowledged %}<i class="bi bi-check2-circle erd-acked" title="Acknowledged by {{ r.acknowledged_by.username|default:'?' }}, {{ r.acknowledged_at|date:'j M H:i' }}" aria-label="Acknowledged"></i>
+        {% else %}<form method="post" action="{% url 'dashboard:errors_action' %}">{% csrf_token %}<input type="hidden" name="action" value="ack_row"><input type="hidden" name="row" value="{{ r.pk }}"><input type="hidden" name="return_query" value="{{ return_query }}"><button type="submit" class="erd-btn erd-btn--sm erd-btn--ok" title="Mark this occurrence as reviewed"><i class="bi bi-check2" aria-hidden="true"></i>Acknowledge</button></form>{% endif %}
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{% else %}
+<p class="erd-empty"><i class="bi bi-shield-check" aria-hidden="true"></i>{% if filters.narrowing %}No occurrence matches these filters.{% else %}No occurrence in this period.{% endif %}</p>
+{% endif %}
+{% include 'dashboard/_errors_pager.html' with page=row_page count=row_count noun='occurrence' %}

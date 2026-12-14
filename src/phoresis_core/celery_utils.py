@@ -17,6 +17,7 @@ from celery.exceptions import SoftTimeLimitExceeded
 
 from django.db import close_old_connections
 
+from .error_handling.utils import exception_signature, generate_error_signature
 from .logging_config import get_logger
 
 logger = get_logger(__name__)
@@ -48,7 +49,16 @@ class RobustTask(Task):
             _warned_no_time_limit.add(task_name)
             logger.warning(f"Task {task_name} has no time limit configured — add soft_time_limit/time_limit.")
 
-        bound = logger.bind(task_id=task_id, task_name=task_name, task_retries=retries)
+        # What the ErrorLog row of a failure says of its task (logging_config.db_error_sink reads these).
+        bound = logger.bind(
+            task_id=task_id,
+            task_name=task_name,
+            task_retries=retries,
+            retry_count=retries,
+            source_type="celery",
+            app_label=task_name.split(".")[0],
+            hostname=self.request.hostname,
+        )
         bound.info(f"=== TASK STARTED === {task_name} args={_safe_repr(args)} kwargs={_safe_repr(kwargs)}")
 
         start = time.monotonic()
@@ -59,12 +69,19 @@ class RobustTask(Task):
             return result
         except SoftTimeLimitExceeded as exc:
             elapsed_ms = (time.monotonic() - start) * 1000
-            bound.error(f"=== TASK TIMEOUT === {task_name} hit soft time limit after {elapsed_ms:.1f}ms")
+            # Both failures are logged from this function: without a signature of their own, every task's
+            # failure would be one and the same error on the errors page.
+            signature = generate_error_signature("SoftTimeLimitExceeded", task_name, None, None)
+            bound.bind(error_signature=signature).error(
+                f"=== TASK TIMEOUT === {task_name} hit soft time limit after {elapsed_ms:.1f}ms"
+            )
             self._do_handle_failure(exc)
             raise
         except Exception as exc:
             elapsed_ms = (time.monotonic() - start) * 1000
-            bound.exception(f"=== TASK FAILED === {task_name} after {elapsed_ms:.1f}ms")
+            bound.bind(error_signature=exception_signature(exc)).exception(
+                f"=== TASK FAILED === {task_name} after {elapsed_ms:.1f}ms"
+            )
             self._do_handle_failure(exc)
             raise
 

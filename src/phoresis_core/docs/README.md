@@ -28,6 +28,9 @@ This is a *library* app — no user-facing views.
 ### Error handling
 - `ExceptionContextMiddleware` — auto-installed in `MIDDLEWARE`.
 - `phoresis_core.ErrorLog` — DB-persisted error log; admin lives at `/admin/phoresis_core/errorlog/`.
+- `phoresis_core.error_board` — what the errors page (`/errors/`, in `dashboard`) shows, computed from `ErrorLog`:
+  three kinds of row (crash, logged, handled), rows grouped into errors by signature, and a status read from
+  `ErrorResolution` (open, resolved, came back). See the package docstring.
 - `generate_error_id()` returns `PHOR-YYYYMMDD-XXXXXX`.
 - Custom 404/500 handlers (`error_handling/views.py`) surface the error_id on the user-facing error page.
 
@@ -50,7 +53,8 @@ This is a *library* app — no user-facing views.
 | `error_handling/middleware.py` | exception capture |
 | `error_handling/utils.py` | sanitize_dict, generate_error_id, signature, app-label extraction |
 | `error_handling/views.py` | handler404, handler500 |
-| `models.py` | ErrorLog |
+| `error_board/` | the errors page: `filters`, `rows`, `chart`, `panel`, `page`, `actions` |
+| `models.py` | ErrorLog, ErrorResolution, ArchivedMediaFile |
 | `navigation/__init__.py` | NavRegistry singleton |
 | `healthz.py` | readiness / celery / liveness |
 | `api_schema.py` | DRF Spectacular schema view |

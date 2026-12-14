@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import traceback
 import uuid
 from datetime import date
 from functools import lru_cache
@@ -47,6 +48,15 @@ def generate_error_signature(
     """Return an md5 signature for deduplication."""
     parts = [exception_type or "", pathname or "", func_name or "", str(lineno) if lineno else ""]
     return hashlib.md5(":".join(parts).encode()).hexdigest()
+
+
+def exception_signature(exc: BaseException) -> str:
+    """The signature of an exception: its type and the innermost frame of its traceback."""
+    frames = traceback.extract_tb(exc.__traceback__)
+    if not frames:
+        return generate_error_signature(type(exc).__name__, None, None, None)
+    last = frames[-1]
+    return generate_error_signature(type(exc).__name__, last.filename, last.name, last.lineno)
 
 
 def sanitize_dict(data: Any, max_depth: int = 3, max_value_length: int = 1000, _current_depth: int = 0) -> Any:
