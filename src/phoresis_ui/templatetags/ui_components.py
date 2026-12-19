@@ -19,6 +19,8 @@ from django import template
 from django.utils.html import format_html
 from django.utils.safestring import mark_safe
 
+from .ui_icons import icon as render_icon
+
 register = template.Library()
 
 
@@ -27,10 +29,12 @@ register = template.Library()
 # ============================================================================
 
 _BTN_VARIANTS = {
-    "primary": "bg-accent-600 text-white hover:bg-accent-700 active:bg-accent-700 focus-visible:outline-accent-500",
+    "primary": (
+        "bg-accent-600 text-white hover:bg-accent-hover active:bg-accent-hover focus-visible:outline-accent-500"
+    ),
     "secondary": "bg-surface text-text border border-border hover:bg-surface-elevated",
     "ghost": "bg-transparent text-text hover:bg-surface-elevated",
-    "danger": "bg-danger text-white hover:opacity-90",
+    "danger": "bg-danger-fill text-white hover:brightness-90",
 }
 _BTN_SIZES = {
     "sm": "h-8 px-3 text-sm",
@@ -78,8 +82,8 @@ def btn(
     if loading:
         cls += " pointer-events-none"
 
-    icon_html = format_html('<span data-ui-icon="{}"></span>', icon) if icon else ""
-    spinner_html = mark_safe('<span class="animate-spin" data-ui-icon="loader"></span>') if loading else ""
+    icon_html = render_icon(icon, size=16) if icon and not loading else ""
+    spinner_html = render_icon("loader", size=16, class_="animate-spin") if loading else ""
     inner = format_html(
         "{}{}<span>{}</span>",
         spinner_html,
@@ -139,7 +143,7 @@ def card(title=None, subtitle=None, hover=True, class_=""):
 def card_open(class_="", hover=True):
     hover_cls = "transition-transform duration-150 hover:-translate-y-[2px] hover:shadow-lg" if hover else ""
     return format_html(
-        '<div class="rounded-lg border border-border bg-surface p-6 shadow-sm {} {}">',
+        '<div class="rounded-lg border border-border bg-surface p-4 shadow-sm sm:p-6 {} {}">',
         mark_safe(hover_cls),
         class_,
     )
@@ -162,7 +166,7 @@ _BADGE_VARIANTS = {
     "danger": "bg-danger/10 text-danger",
     "info": "bg-info/10 text-info",
     "muted": "bg-surface-elevated text-text-muted border border-border",
-    "band": "text-white",  # uses --color-band as bg via inline style
+    "band": "bg-band-fill text-white",
 }
 
 
@@ -178,12 +182,6 @@ def badge(label, *, variant="default", class_=""):
         "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium "
         f"{_BADGE_VARIANTS[variant]} {class_}"
     ).strip()
-    if variant == "band":
-        return format_html(
-            '<span class="{}" style="background-color: var(--color-band);">{}</span>',
-            cls,
-            label,
-        )
     return format_html('<span class="{}">{}</span>', cls, label)
 
 
@@ -276,7 +274,7 @@ def kpi(label, value, *, trend=None, trend_label="", icon=None, accent="accent")
     {% kpi "Total gels" total trend=5 trend_label="vs last week" icon="image" %}
     """
     accents = {
-        "accent": "text-accent-600",
+        "accent": "text-accent-700",
         "success": "text-success",
         "warning": "text-warning",
         "danger": "text-danger",

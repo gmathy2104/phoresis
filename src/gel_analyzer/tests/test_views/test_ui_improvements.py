@@ -192,6 +192,17 @@ class TestAnalysisListButtonOrder:
 class TestAnalysisDetailCardTable:
     """Tests for #3: Card/table toggle on detail page."""
 
+    def test_spreadsheet_styles_only_when_there_are_lanes(
+        self, client, test_user, gel_analysis, editable_analysis_with_lanes
+    ):
+        client.force_login(test_user)
+        for analysis, has_lanes in ((gel_analysis, False), (editable_analysis_with_lanes, True)):
+            url = reverse("gel_analyzer:analysis_detail", kwargs={"pk": analysis.pk})
+            response = client.get(url)
+            assert response.status_code == 200
+            for asset in (b"handsontable.min.css", b"ht-theme-main.min.css", b"gel-preview.css"):
+                assert (asset in response.content) == has_lanes
+
     def test_can_edit_samples_editable(self, client, test_user, editable_analysis_with_lanes):
         """can_edit_samples should be True for DRAFT analysis."""
         client.force_login(test_user)

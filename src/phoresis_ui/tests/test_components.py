@@ -139,3 +139,10 @@ def test_btn_disabled_anchor_is_aria_disabled() -> None:
     rendered = Template('{% load ui_components %}{% btn "Open" href="/x/" disabled=True %}').render(Context({}))
     assert 'aria-disabled="true"' in rendered
     assert "pointer-events-none" in rendered
+
+
+def test_btn_draws_an_icon_from_the_local_sprite() -> None:
+    rendered = Template('{% load ui_components %}{% btn "Upload" icon="upload" %}').render(Context({}))
+    assert "<use " in rendered and "#lucide-upload" in rendered
+    loading = Template('{% load ui_components %}{% btn "Upload" icon="upload" loading=True %}').render(Context({}))
+    assert "#lucide-loader" in loading and "#lucide-upload" not in loading

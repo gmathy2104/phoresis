@@ -77,8 +77,9 @@ body.ga-minimal {
 .gv-container {
     display: flex;
     flex-direction: column;
-    width: 100vw;
+    width: 100%;
     height: 100vh;
+    height: 100dvh;
     background: var(--ga-wb-bg);
 }
 
@@ -1012,6 +1013,27 @@ body.ga-minimal {
     top: calc(100% + 2px);
     border-top-color: transparent;
     border-bottom-color: rgba(15, 23, 42, 0.95);
+}
+
+/* Keep centred tooltips inside the viewport when a group starts or ends
+   a wrapped row. Navigate and Save already align theirs towards the centre,
+   so those two groups can still sit flush against the toolbar edges. */
+@media (min-width: 769px) {
+    .gv-toolbar {
+        --tooltip-gutter: 56px;
+        padding-inline: var(--tooltip-gutter);
+    }
+    .gv-toolbar > .gv-toolbar-group:first-child {
+        margin-left: calc(-1 * var(--tooltip-gutter));
+    }
+    .gv-toolbar-save {
+        margin-right: calc(-1 * var(--tooltip-gutter));
+    }
+    .gv-toolbar [data-tooltip]::after {
+        width: max-content;
+        max-width: 160px;
+        white-space: normal;
+    }
 }
 
 /* The toolbar's first buttons sit at the screen's left edge: their tooltip starts at the button instead of being
@@ -9330,8 +9352,6 @@ textarea.gv-win-input {
     /* The page never scrolls (a scrolling body hides the URL bar, fires resize and re-fits the gel): the content
        area scrolls, above the bottom bar. */
     .gv-container {
-        height: 100vh;
-        height: 100dvh;
         padding-bottom: var(--gv-phonebar-h);
     }
 

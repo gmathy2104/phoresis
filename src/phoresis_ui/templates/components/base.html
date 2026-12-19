@@ -19,8 +19,10 @@
     <script>
       /* Inline theme application — runs before paint to avoid the dark/light flash. */
       (function () {
-        const stored = localStorage.getItem("phoresis_theme");
-        const initial = stored || document.documentElement.getAttribute("data-theme") || "auto";
+        let stored;
+        try { stored = localStorage.getItem("phoresis_theme"); } catch { /* use the profile */ }
+        const initial = ["light", "dark", "auto"].includes(stored)
+          ? stored : document.documentElement.dataset.theme;
         const resolved = initial === "auto"
           ? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
           : initial;
