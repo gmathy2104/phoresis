@@ -22,6 +22,12 @@ Phoresis is a Django-based lab application for SDS-PAGE, Dot Blot, and Western B
 
 > **On a Mac (Apple Silicon)?** Phoresis also runs natively, without Docker, next to other self-hosted apps: see [docs/INSTALL-MAC.md](docs/INSTALL-MAC.md).
 
+## Install on a Mac
+
+From the main checkout, run `make mac-help` and `make mac-preview` before installing.
+Both commands are read-only. See the [Mac service guide](docs/INSTALL-MAC.md) for
+requirements, installation and verification.
+
 ## Installation (Windows 11)
 
 Step-by-step. First run takes 10–25 minutes depending on whether you have a GPU.

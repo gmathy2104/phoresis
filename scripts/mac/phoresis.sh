@@ -2,6 +2,8 @@
 # Phoresis on a Mac (Apple Silicon), without Docker: native processes kept alive by launchd.
 # Design and operator guide: docs/INSTALL-MAC.md. The Windows / Docker scripts are untouched.
 #
+#   scripts/mac/phoresis.sh doctor         check the installation plan without changes
+#   scripts/mac/phoresis.sh install --dry-run   preview the same checks, including --yes if requested
 #   scripts/mac/phoresis.sh install        first install, or re-run after changing .env (idempotent)
 #   scripts/mac/phoresis.sh status         services, URL, sleep, storage, last backup
 #   scripts/mac/phoresis.sh restart        restart everything, migrations included
@@ -410,27 +412,36 @@ wait_ready() {
 }
 
 # ───────────────────────── install pieces ─────────────────────────
-need_brew() { # need_brew FORMULA... : install what is missing, after asking
+missing_tools() {
   local formula missing=""
   for formula in "$@"; do
     case "$formula" in
-      uv | caddy | node) command -v "$formula" >/dev/null 2>&1 || missing="$missing $formula" ;;
+      uv | caddy) command -v "$formula" >/dev/null 2>&1 || missing="$missing $formula" ;;
+      node) { command -v node && command -v npm; } >/dev/null 2>&1 || missing="$missing node" ;;
       redis) command -v redis-server >/dev/null 2>&1 || missing="$missing redis" ;;
       git-lfs) command -v git-lfs >/dev/null 2>&1 || missing="$missing git-lfs" ;;
       postgresql@*) postgres_on_path || missing="$missing $formula" ;;
     esac
   done
+  printf '%s' "$missing"
+}
+
+need_brew() {
+  local missing
+  missing="$(missing_tools "$@")"
   [ -n "$missing" ] || return 0
   command -v brew >/dev/null 2>&1 || fail "Homebrew is required (https://brew.sh), then: brew install$missing"
   if [ "$ASSUME_YES" != 1 ]; then
     printf '    Missing tools:%s. Install them with Homebrew now? [Y/n] ' "$missing"
     local answer
-    read -r answer
+    read -r answer || fail "No answer. Install the missing tools with brew install$missing and try again."
     case "$answer" in n | N | no | NO) fail "Install them, then re-run: brew install$missing" ;; esac
   fi
   # shellcheck disable=SC2086
   brew install $missing
-  postgres_on_path || true # a formula just installed: its tools are not linked either
+  postgres_on_path || true
+  missing="$(missing_tools "$@")"
+  [ -z "$missing" ] || fail "Still missing$missing. Check your PATH, then run make mac-doctor."
 }
 
 random_secret() { LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c "${1:-50}" || true; }
@@ -451,7 +462,7 @@ pick_port() { # pick_port PREFERRED... : first free one
 ask() { # ask PROMPT [DEFAULT]
   local answer
   printf '    %s%s: ' "$1" "${2:+ [$2]}" >&2
-  read -r answer
+  read -r answer || fail "No terminal input. Set both admin fields in .env before install --yes."
   printf '%s' "${answer:-${2:-}}"
 }
 
@@ -459,10 +470,14 @@ ask_secret() {
   local first second
   while :; do
     printf '    %s: ' "$1" >&2
-    read -rs first
+    read -rs first || fail "No password read. Use an interactive terminal."
     printf '\n    Again: ' >&2
-    read -rs second
+    read -rs second || fail "No password confirmation. Use an interactive terminal."
     printf '\n' >&2
+    if [ "$first" = change-me ]; then
+      printf '    Choose a personal password instead of the example value.\n' >&2
+      continue
+    fi
     [ -n "$first" ] && [ "$first" = "$second" ] && break
     printf '    They differ (or are empty), try again.\n' >&2
   done
@@ -480,7 +495,7 @@ find_postgres() { # sets PG_PORT: the port of .env, else the newest server answe
   fi
   for port in 5432 5433 5434; do
     pg_isready -q -h 127.0.0.1 -p "$port" 2>/dev/null || continue
-    version="$(psql -X -Atq -h 127.0.0.1 -p "$port" -d postgres -c 'show server_version_num' 2>/dev/null || echo 0)"
+    version="$(psql -X -w -Atq -h 127.0.0.1 -p "$port" -d postgres -c 'show server_version_num' 2>/dev/null || echo 0)"
     if [ "${version:-0}" -gt "$best" ]; then
       best="$version"
       PG_PORT="$port"
@@ -490,25 +505,28 @@ find_postgres() { # sets PG_PORT: the port of .env, else the newest server answe
 }
 
 setup_database() {
-  local name user password exists
+  local name user password role_exists database_exists
   find_postgres
   name="$(env_get DB_NAME phoresis)"
   user="$(env_get DB_USER phoresis)"
   password="$(env_get DB_PASSWORD)"
   case "$name$user" in *[!A-Za-z0-9_]*) fail "DB_NAME / DB_USER may only hold letters, digits and _" ;; esac
-  exists="$(psql_admin -At -c "select 1 from pg_roles where rolname = '$user'")"
+  role_exists="$(psql_admin -At -c "select 1 from pg_roles where rolname = '$user'")"
+  database_exists="$(psql_admin -At -c "select 1 from pg_database where datname = '$name'")"
   if [ -z "$password" ]; then
-    # No password on record (first install, or .env lost): the role is ours, give it a new one.
-    password="$(random_secret 32)"
-    if [ -n "$exists" ]; then
-      psql_admin -v pw="$password" <<<"ALTER ROLE \"$user\" LOGIN PASSWORD :'pw';"
-      info "Role $user existed: new password set"
+    if [ -n "$role_exists$database_exists" ]; then
+      fail "Existing PostgreSQL role or database. Restore .env with DB_PASSWORD or choose unused DB_NAME and DB_USER. PostgreSQL was left unchanged."
     fi
+    password="$(random_secret 32)"
   fi
-  if [ -z "$exists" ]; then
-    psql_admin -v pw="$password" <<<"CREATE ROLE \"$user\" LOGIN PASSWORD :'pw';"
+  if [ -z "$role_exists" ]; then
+    # Keep the new password out of command arguments.
+    APP_ROLE_PASSWORD="$password" psql_admin -v role="$user" <<'SQL'
+\set pw `printf '%s' "$APP_ROLE_PASSWORD"`
+CREATE ROLE :"role" LOGIN PASSWORD :'pw';
+SQL
   fi
-  if [ -z "$(psql_admin -At -c "select 1 from pg_database where datname = '$name'")" ]; then
+  if [ -z "$database_exists" ]; then
     psql_admin -c "CREATE DATABASE \"$name\" OWNER \"$user\""
   fi
   env_set DB_HOST 127.0.0.1
@@ -567,16 +585,7 @@ mark_deployed() {
 }
 
 # ───────────────────────── commands ─────────────────────────
-cmd_install() {
-  ASSUME_YES=0
-  while [ $# -gt 0 ]; do
-    case "$1" in
-      --yes | -y) ASSUME_YES=1 ;;
-      *) fail "Unknown option: $1 (scripts/mac/phoresis.sh --help)" ;;
-    esac
-    shift
-  done
-  title "Phoresis on this Mac ($LABEL_PREFIX)"
+install_folder() {
   [ "$(uname -s)" = Darwin ] || fail "This script is for macOS. On Windows: scripts/install.ps1"
   if [ -f "$ROOT/.git" ] && [ "${PHORESIS_ALLOW_WORKTREE:-0}" != 1 ]; then
     fail "This folder is a git worktree: install from the main checkout (the services would point at a temporary folder)."
@@ -586,14 +595,125 @@ cmd_install() {
     fail "macOS keeps background services out of Documents, Desktop and Downloads: move this folder (e.g. ~/phoresis)."
     ;;
   esac
+}
+
+install_plan() {
+  title "Phoresis installation plan"
+  info "1. Check Homebrew tools and configure accounts in the private .env file."
+  info "2. Prepare a local PostgreSQL database and dedicated Redis."
+  info "3. Build Python dependencies and CSS, then stop this app's services."
+  info "4. Apply migrations, collect static files, start services and check HTTPS."
+  info "Data folder    $(env_get PHORESIS_DATA_DIR "$HOME/Library/Application Support/Phoresis")"
+  if [ "${PHORESIS_SKIP_LFS:-0}" = 1 ]; then
+    info "Skipping Git LFS. Band detection will be unavailable without local models."
+  else
+    info "Git LFS may download model files for band detection during installation."
+  fi
+  info "Wait for background jobs and verify a backup before reinstalling."
+}
+
+check_install_accounts() {
+  local email password key
+  for key in ADMIN PRIMARY_USER; do
+    email="$(env_get "${key}_EMAIL")"
+    password="$(env_get "${key}_PASSWORD")"
+    if [ "$password" = change-me ]; then
+      fail "Replace the example ${key}_PASSWORD in .env with a private password."
+    fi
+    if { [ -n "$email" ] && [ -z "$password" ]; } || { [ -z "$email" ] && [ -n "$password" ]; }; then
+      fail "Set both ${key}_EMAIL and ${key}_PASSWORD in .env or leave both empty."
+    fi
+    if [ "$key" = ADMIN ] && [ -z "$email" ] && [ "$ASSUME_YES" = 1 ]; then
+      fail "--yes needs an existing .env with ADMIN_EMAIL and ADMIN_PASSWORD (see .env.mac.example)"
+    fi
+  done
+}
+
+check_install_address() {
+  local shared
+  SOCLE_HOME="$(env_get PHORESIS_SOCLE_DIR "$HOME/mac_socle")"
+  shared="$(env_get PHORESIS_SHARED_CADDY_DIR)"
+  if [ -n "$shared" ] && [ ! -d "$shared" ]; then
+    warn "Check PHORESIS_SHARED_CADDY_DIR in .env. The shared sites folder is missing."
+    return 1
+  fi
+  if [ -n "$shared" ] && [ "$shared" != "$(socle_sites)" ]; then
+    ok "Using the configured shared Caddy folder"
+  elif [ -x "$SOCLE_HOME/bin/socle" ] && { [ -n "$shared" ] || [ "$(env_get PHORESIS_OWN_CADDY 0)" != 1 ]; }; then
+    if ! socle_active; then
+      warn "Shared Caddy is down. Check $SOCLE_HOME/bin/socle status before installing."
+      return 1
+    fi
+    ok "Shared Caddy is running"
+  else
+    info "A dedicated Caddy will serve HTTPS on the configured or first free port."
+  fi
+}
+
+check_install_database() {
+  local name user occupied
+  find_postgres
+  ok "Local PostgreSQL detected on port $PG_PORT"
+  name="$(env_get DB_NAME phoresis)"
+  user="$(env_get DB_USER phoresis)"
+  case "$name$user" in *[!A-Za-z0-9_]*) fail "Check DB_NAME and DB_USER in .env." ;; esac
+  if [ -z "$(env_get DB_PASSWORD)" ]; then
+    occupied="$(psql_admin -w -At -c "select 1 where exists (select 1 from pg_roles where rolname = '$user')
+      or exists (select 1 from pg_database where datname = '$name')")" || fail "Check local PostgreSQL administrator access."
+    [ -z "$occupied" ] || fail "Existing PostgreSQL role or database. Restore .env with DB_PASSWORD or choose unused DB_NAME and DB_USER."
+  fi
+}
+
+cmd_doctor() {
+  local issues=0 missing
+  title "Preflight (read only)"
+  install_plan
+  title "Checks"
+  (install_folder) || issues=1
+  (check_install_accounts) || issues=1
+  missing="$(missing_tools "${INSTALL_TOOLS[@]}")"
+  if [ -n "$missing" ]; then
+    warn "Install missing tools with brew install$missing and check npm on PATH."
+    issues=1
+  else
+    ok "Required commands found"
+  fi
+  (export PGCONNECT_TIMEOUT=3; check_install_database) </dev/null || issues=1
+  check_install_address || issues=1
+  if ! git -C "$ROOT" rev-parse --verify --quiet '@{upstream}' >/dev/null 2>&1; then
+    warn "Configure a Git upstream before running update."
+  fi
+  info "No changes made. See docs/INSTALL-MAC.md for setup and recovery."
+  [ "$issues" = 0 ] || fail "Resolve the checks above, then run make mac-doctor again."
+  ok "Preflight passed. For a first installation, run make mac-install."
+}
+
+cmd_install() {
+  local preview=0
+  local INSTALL_TOOLS=(uv caddy redis node postgresql@18)
+  if [ "${PHORESIS_SKIP_LFS:-0}" != 1 ]; then INSTALL_TOOLS+=(git-lfs); fi
+  ASSUME_YES=0
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --dry-run) preview=1 ;;
+      --help | -h) usage; return ;;
+      --yes | -y) ASSUME_YES=1 ;;
+      *) fail "Unknown option: $1 (scripts/mac/phoresis.sh --help)" ;;
+    esac
+    shift
+  done
+  if [ "$preview" = 1 ]; then cmd_doctor; return; fi
+  install_folder
+  install_plan
+  check_install_accounts
+  check_install_address
 
   title "Tools"
+  need_brew "${INSTALL_TOOLS[@]}"
   # PHORESIS_SKIP_LFS=1: a trial install that does not need the ML models (band detection disabled).
   if [ "${PHORESIS_SKIP_LFS:-0}" = 1 ]; then
-    need_brew uv caddy redis node postgresql@18
     warn "Git LFS skipped: ML models not fetched"
   else
-    need_brew uv caddy redis node git-lfs postgresql@18
     lfs_models
   fi
   ok "Tools present"
@@ -605,22 +725,22 @@ cmd_install() {
   if [ ! -f "$ENV_FILE" ] || [ -z "$(env_get ADMIN_EMAIL)" ]; then
     [ -f "$ENV_FILE" ] || : >"$ENV_FILE"
     chmod 600 "$ENV_FILE"
-    if [ "$ASSUME_YES" = 1 ]; then
-      fail "--yes needs an existing .env with ADMIN_EMAIL and ADMIN_PASSWORD (see .env.mac.example)"
-    fi
     info "First install: the admin account, created at first start."
-    local admin_email="" lab_email
+    local admin_email="" lab_email answer
     while [ -z "$admin_email" ]; do admin_email="$(ask "Admin email")"; done
+    answer="$(ask_secret "Admin password")"
     env_set ADMIN_EMAIL "$admin_email"
-    env_set ADMIN_PASSWORD "$(ask_secret "Admin password")"
+    env_set ADMIN_PASSWORD "$answer"
     # Optional: the admin can create every other account in /admin/, and create_initial_users
     # skips a lab user that .env does not name.
     info "A second account, without admin rights, is optional: Enter to skip."
     lab_email="$(ask "Lab user email (optional)")"
     if [ -n "$lab_email" ]; then
+      answer="$(ask_secret "Lab user password")"
       env_set PRIMARY_USER_EMAIL "$lab_email"
-      env_set PRIMARY_USER_PASSWORD "$(ask_secret "Lab user password")"
-      env_set PRIMARY_USER_FULL_NAME "$(ask "Lab user full name" "Lab User")"
+      env_set PRIMARY_USER_PASSWORD "$answer"
+      answer="$(ask "Lab user full name" "Lab User")"
+      env_set PRIMARY_USER_FULL_NAME "$answer"
     else
       info "No lab account: the admin creates accounts in the app, under /admin/."
     fi
@@ -692,6 +812,7 @@ cmd_install() {
   wait_ready
 
   title "Done"
+  info "Verify with make mac-status. Follow the service log with make mac-logs."
   info "Open        $BASE_URL"
   if via_socle; then
     info "Certificate the socle's, one authority for every app of this Mac: scripts/mac/phoresis.sh trust"
@@ -1494,6 +1615,7 @@ EOF
 }
 
 case "$COMMAND" in
+  doctor) [ "$#" = 0 ] || fail "Usage: make mac-doctor"; cmd_install --dry-run ;;
   install) cmd_install "$@" ;;
   uninstall) cmd_uninstall ;;
   start) cmd_start ;;

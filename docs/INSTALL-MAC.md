@@ -4,6 +4,34 @@ How to run Phoresis on a Mac mini (or any Apple Silicon Mac) that stays on, next
 self-hosted apps such as CamHub. The Windows install ([INSTALL.md](INSTALL.md)) is unchanged: the two
 are independent ways to run the same code.
 
+## Common Mac service commands
+
+Start in the main checkout with the read-only commands.
+
+| Command | Effect |
+|---|---|
+| `make mac-help` | List the commands and the guide path. |
+| `make mac-doctor` | Check local prerequisites and report fixes. |
+| `make mac-preview` | Show the plan and run the same checks without installing. |
+| `make mac-install` | Install the service, prepare data and start processes. |
+| `make mac-status` | Check installed services. |
+| `make mac-logs` | Follow the service log. Press Ctrl+C to exit. |
+| `make mac-restart` | Interrupt and restart this app's services. |
+
+The checks include PostgreSQL, Git LFS and the HTTPS proxy. The installer may download model
+files through Git LFS. For a trial without band detection, use `PHORESIS_SKIP_LFS=1` for both
+the preview and install commands. Back up the database and media before changing a running
+installation. For updates, run `scripts/mac/phoresis.sh update`.
+
+If a check fails, follow the suggested fix and rerun `make mac-doctor`. After installation,
+run `make mac-status` and open the service address. Keep credentials and logs private.
+
+For unattended setup, fill in both admin fields in a private `.env` and run
+`make mac-preview ARGS=--yes` before `make mac-install ARGS=--yes`. Leave both optional
+account fields empty when unused. The example password is rejected. If a PostgreSQL role
+or database already exists and `DB_PASSWORD` is missing, restore the original private `.env`
+or choose unused `DB_USER` and `DB_NAME`. The installer leaves the existing password intact.
+
 ## What is different from Windows
 
 | | Windows | Mac |
