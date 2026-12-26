@@ -41,7 +41,6 @@ dependencies = [
     "opencv-python>=4.10,<5",
     "tifffile>=2024.7",
     "scikit-image>=0.24",
-    "onnxruntime>=1.19",
     # Phase 4 — report generation
     "python-docx>=1.1",
     "openpyxl>=3.1",

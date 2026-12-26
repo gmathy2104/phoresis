@@ -583,6 +583,10 @@
                     }
                     break;
 
+                case 'refine-outline':
+                    if (type === 'band' && this.isEditable) this.handlers.onRefineOutline?.(id);
+                    break;
+
                 case 'set-mw': {
                     // The field the band form's "MW (kDa)" writes, through the same onUpdateBand path.
                     const band = type === 'band' && this._stateManager ? this._stateManager.getBand(id) : null;

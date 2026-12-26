@@ -12,23 +12,16 @@ Detection workflow:
 5. Process profile (SG smooth, background subtraction, compute derivatives)
 6. Detect peaks via DerivativeDetector (d1/d2 zero-crossing analysis)
 7. Build band geometry from peaks
-8. Refine band polygons using MobileSAM (automatic)
-9. Optionally persist results to database
+8. Optionally persist results to database
 
 Operating modes:
 - Preview mode: Returns detected bands without saving
 - Save mode: Creates Band model instances in database
 - Ladder-guided mode: Template-based detection for ladder lanes (uses legacy PeakDetector)
-
-MobileSAM Integration:
-When enabled (default), the service automatically refines band
-polygons using MobileSAM's decoder. This produces precise
-segmentation masks from bounding box prompts.
 """
 
 from __future__ import annotations
 
-import base64
 import dataclasses
 import time
 from typing import TYPE_CHECKING
@@ -40,30 +33,26 @@ from phoresis_core.logging_config import get_logger
 if TYPE_CHECKING:
     from django.contrib.auth.models import User
 
-    from gel_analyzer.models import Band, GelAnalysis, GelImage, LadderTemplate, Lane
+    from gel_analyzer.models import Band, GelAnalysis, LadderTemplate, Lane
 
 from .geometry_builder import BandGeometryBuilder
-from .models import BandDetectionParams, BandDetectionResult, BandDetectionSource, DetectedBand
+from .models import BandDetectionParams, BandDetectionResult, DetectedBand
 from .peak_detector import PeakDetector  # DEPRECATED: used only by _detect_ladder_guided()
 from .profile_extractor import IntensityProfileExtractor
 from .profile_processor import ProfileProcessor
 
 logger = get_logger(__name__)
 
-# SAM configuration
-SAM_ENABLED = True  # Enable automatic SAM polygon refinement
-
 
 class BandDetectionService:
     """
     Orchestrates band detection for gel electrophoresis lanes.
 
-    The service coordinates five pipeline stages:
+    The service coordinates four pipeline stages:
     1. IntensityProfileExtractor: Extract 1D intensity profile from lane region
     2. ProfileProcessor: SG smoothing, background subtraction, derivative computation
     3. DerivativeDetector: d1/d2 zero-crossing peak detection
-    4. BandGeometryBuilder: Create band bounding boxes and polygons
-    5. MobileSAM: Refine band polygons (optional)
+    4. BandGeometryBuilder: Create band bounding boxes
 
     Usage:
         service = BandDetectionService(params)
@@ -78,28 +67,20 @@ class BandDetectionService:
         results = service.detect_all_lanes(analysis, user, save_results=True)
     """
 
-    def __init__(self, params: BandDetectionParams | None = None, enable_sam: bool = True):
+    def __init__(self, params: BandDetectionParams | None = None):
         """
         Initialize service with detection parameters.
 
         Args:
             params: Detection parameters. If None, uses defaults.
-            enable_sam: If True, automatically refine polygons with MobileSAM.
         """
         self.params = params or BandDetectionParams()
-        self.enable_sam = enable_sam and SAM_ENABLED
 
         # Initialize pipeline components
         self.extractor = IntensityProfileExtractor(self.params)
         self.processor = ProfileProcessor(self.params)
         self.peak_detector = PeakDetector(self.params)
         self.geometry_builder = BandGeometryBuilder(self.params)
-
-        # SAM services (lazy-loaded)
-        self._sam_encoder = None
-        self._sam_decoder = None
-        self._cached_embeddings = None
-        self._cached_image_id = None
 
     def _detect_and_invert_image(
         self,
@@ -198,7 +179,6 @@ class BandDetectionService:
         self,
         lane: Lane,
         image: np.ndarray,
-        gel_image: GelImage | None = None,
     ) -> BandDetectionResult:
         """
         Detect bands in a single lane (preview mode).
@@ -209,20 +189,12 @@ class BandDetectionService:
         Args:
             lane: Lane model instance with geometry.
             image: Gel image as numpy array (grayscale or RGB).
-            gel_image: Optional GelImage model for SAM embedding caching.
                       If not provided, attempts to get from lane.analysis.
 
         Returns:
             BandDetectionResult with detected bands and metadata.
         """
         start_time = time.time()
-
-        # Get gel_image for SAM caching
-        if gel_image is None:
-            try:
-                gel_image = lane.analysis.gel_image
-            except AttributeError:
-                gel_image = None
 
         try:
             # Scale pixel-based params for this lane's profile length.
@@ -298,17 +270,9 @@ class BandDetectionService:
             logger.debug(f"Building geometry for lane {lane.lane_number}")
             bands = geometry_builder.build_bands(peaks, profile, lane, image)
 
-            # Step 5: Refine polygons with SAM (automatic)
-            if bands and self.enable_sam and gel_image:
-                logger.debug(f"Refining {len(bands)} bands with SAM")
-                bands = self.refine_bands_with_sam(bands, gel_image, image)
-
             processing_time = (time.time() - start_time) * 1000
 
-            sam_status = "with SAM" if self.enable_sam and gel_image else "without SAM"
-            logger.info(
-                f"Lane {lane.lane_number}: detected {len(bands)} bands in {processing_time:.1f}ms ({sam_status})"
-            )
+            logger.info(f"Lane {lane.lane_number}: detected {len(bands)} bands in {processing_time:.1f}ms")
 
             return BandDetectionResult(
                 lane_id=lane.pk,
@@ -341,7 +305,6 @@ class BandDetectionService:
         image: np.ndarray,
         user: User,
         delete_existing: bool = True,
-        gel_image: GelImage | None = None,
         use_template_guidance: bool = True,
     ) -> BandDetectionResult:
         """
@@ -355,7 +318,6 @@ class BandDetectionService:
             image: Gel image as numpy array.
             user: User performing the detection.
             delete_existing: If True, deletes existing auto-detected bands first.
-            gel_image: Optional GelImage model for SAM embedding caching.
             use_template_guidance: If True, uses template-guided detection for
                                    LADDER lanes with learned Rf patterns.
 
@@ -389,7 +351,6 @@ class BandDetectionService:
                         template=template,
                         user=user,
                         delete_existing=delete_existing,
-                        gel_image=gel_image,
                     )
                 else:
                     logger.warning(f"Template {template.code} has no trained Rf patterns, using standard detection")
@@ -399,7 +360,7 @@ class BandDetectionService:
             logger.info(f">>> Using STANDARD detection for lane {lane.lane_number}")
 
         # Fall back to standard detection
-        result = self.detect_bands_in_lane(lane, image, gel_image=gel_image)
+        result = self.detect_bands_in_lane(lane, image)
 
         if not result.success or not result.bands:
             return result
@@ -436,7 +397,6 @@ class BandDetectionService:
         template: LadderTemplate,
         user: User,
         delete_existing: bool = True,
-        gel_image: GelImage | None = None,
     ) -> BandDetectionResult:
         """
         Template-guided detection for ladder lanes.
@@ -450,7 +410,6 @@ class BandDetectionService:
             template: LadderTemplate with learned Rf patterns.
             user: User performing the detection.
             delete_existing: If True, deletes existing bands first.
-            gel_image: Optional GelImage for SAM caching.
 
         Returns:
             BandDetectionResult with detected bands.
@@ -458,13 +417,6 @@ class BandDetectionService:
         import time
 
         start_time = time.time()
-
-        # Get gel_image for SAM caching
-        if gel_image is None:
-            try:
-                gel_image = lane.analysis.gel_image
-            except AttributeError:
-                gel_image = None
 
         try:
             # Scale pixel-based params for this lane's profile length.
@@ -523,14 +475,10 @@ class BandDetectionService:
             # Step 3: Match peaks to expected Rf positions
             matched_bands = self._match_template_bands(all_bands, expected_bands, lane)
 
-            # Step 4: Refine matched bands with SAM
-            if matched_bands and self.enable_sam and gel_image:
-                matched_bands = self.refine_bands_with_sam(matched_bands, gel_image, image)
-
-            # Step 5: Delete existing bands and save matched bands
+            # Step 4: Delete existing bands and save matched bands
             calibration_matches = self._save_ladder_bands(lane, matched_bands, template, user, delete_existing)
 
-            # Step 6: Auto-create calibration if we have enough matches
+            # Step 5: Auto-create calibration if we have enough matches
             if len(calibration_matches) >= 3:
                 self._auto_create_calibration(
                     lane=lane,
@@ -676,8 +624,6 @@ class BandDetectionService:
 
         calibration_matches = []
         for i, detected_band in enumerate(matched_bands, start=1):
-            detection_source = Band.DetectionSource.SAM if detected_band.polygon else Band.DetectionSource.AUTO
-
             band = Band.objects.create(
                 lane=lane,
                 band_number=i,
@@ -688,7 +634,7 @@ class BandDetectionService:
                 position_y=detected_band.position_y,
                 polygon=detected_band.polygon if detected_band.polygon else [],
                 confidence=detected_band.confidence,
-                detection_source=detection_source,
+                detection_source=Band.DetectionSource.AUTO,
                 band_type=Band.BandType.MW_REFERENCE,  # Always MW_REFERENCE for ladder bands
                 estimated_mw_kda=detected_band.estimated_mw_kda,
                 mw_estimation_method=f"TEMPLATE:{template.code}",
@@ -816,17 +762,14 @@ class BandDetectionService:
             logger.warning(f"No lanes to process for analysis {analysis.pk}")
             return []
 
-        # Get gel_image for SAM caching (shared across all lanes)
-        gel_image = analysis.gel_image
-
         results = []
         for lane in lanes:
             if save_results:
                 if user is None:
                     raise ValueError("User required when save_results=True")
-                result = self.detect_and_save(lane, image, user, gel_image=gel_image)
+                result = self.detect_and_save(lane, image, user)
             else:
-                result = self.detect_bands_in_lane(lane, image, gel_image=gel_image)
+                result = self.detect_bands_in_lane(lane, image)
 
             results.append(result)
 
@@ -862,9 +805,6 @@ class BandDetectionService:
         """
         from gel_analyzer.models import Band, Lane
 
-        # Determine detection source based on whether SAM was used
-        detection_source = Band.DetectionSource.SAM if detected_band.polygon else Band.DetectionSource.AUTO
-
         # Determine band type based on lane type
         # LADDER lanes -> MW_REFERENCE bands, otherwise OTHER
         band_type = Band.BandType.MW_REFERENCE if lane.lane_type == Lane.LaneType.LADDER else Band.BandType.OTHER
@@ -880,7 +820,7 @@ class BandDetectionService:
             position_y=detected_band.position_y,
             polygon=detected_band.polygon if detected_band.polygon else [],  # Empty list, not None
             confidence=detected_band.confidence,
-            detection_source=detection_source,
+            detection_source=Band.DetectionSource.AUTO,
             band_type=band_type,
             intensity_raw=detected_band.intensity_raw,
             intensity_peak=detected_band.intensity_peak,
@@ -889,150 +829,6 @@ class BandDetectionService:
         )
 
         return band
-
-    # -------------------------------------------------------------------------
-    # SAM Integration Methods
-    # -------------------------------------------------------------------------
-
-    def _get_sam_encoder(self):
-        """Lazy-load SAM encoder service."""
-        if self._sam_encoder is None:
-            try:
-                from gel_analyzer.services.sam import MobileSAMEncoderService
-
-                self._sam_encoder = MobileSAMEncoderService.get_instance()
-            except Exception as e:
-                logger.warning(f"Failed to load SAM encoder: {e}")
-                self._sam_encoder = False  # Mark as failed
-        return self._sam_encoder if self._sam_encoder else None
-
-    def _get_sam_decoder(self):
-        """Lazy-load SAM decoder service."""
-        if self._sam_decoder is None:
-            try:
-                from gel_analyzer.services.sam import MobileSAMDecoderService
-
-                self._sam_decoder = MobileSAMDecoderService.get_instance()
-            except Exception as e:
-                logger.warning(f"Failed to load SAM decoder: {e}")
-                self._sam_decoder = False  # Mark as failed
-        return self._sam_decoder if self._sam_decoder else None
-
-    def _get_embeddings(
-        self,
-        gel_image: GelImage,
-        image_array: np.ndarray,
-    ) -> tuple[np.ndarray, tuple[int, int]] | None:
-        """
-        Get or generate SAM embeddings for an image.
-
-        Args:
-            gel_image: GelImage model instance for caching.
-            image_array: Image as numpy array.
-
-        Returns:
-            Tuple of (embeddings, original_size) or None if failed.
-        """
-        encoder = self._get_sam_encoder()
-        if encoder is None:
-            return None
-
-        # Check cache
-        if self._cached_image_id == str(gel_image.pk):
-            return self._cached_embeddings
-
-        try:
-            # Get cached embeddings (from Redis or generate)
-            embeddings_data = encoder.get_cached_embeddings(gel_image)
-
-            # Decode base64 embeddings
-            embedding_b64 = embeddings_data["image_embedding"]
-            embedding_bytes = base64.b64decode(embedding_b64)
-            embedding_np = np.frombuffer(embedding_bytes, dtype=np.float32)
-
-            # Reshape to original dimensions
-            shape = embeddings_data["embedding_shape"]
-            embedding_np = embedding_np.reshape(shape)
-
-            original_size = tuple(embeddings_data["original_size"])
-
-            # Cache locally
-            self._cached_embeddings = (embedding_np, original_size)
-            self._cached_image_id = str(gel_image.pk)
-
-            logger.debug(f"SAM embeddings ready for image {gel_image.pk}")
-            return self._cached_embeddings
-
-        except Exception as e:
-            logger.error(f"Failed to get SAM embeddings: {e}")
-            return None
-
-    def refine_bands_with_sam(
-        self,
-        bands: list[DetectedBand],
-        gel_image: GelImage,
-        image_array: np.ndarray,
-    ) -> list[DetectedBand]:
-        """
-        Refine band polygons using MobileSAM decoder.
-
-        Args:
-            bands: List of DetectedBand with bboxes but empty polygons.
-            gel_image: GelImage model instance for embedding caching.
-            image_array: Image as numpy array.
-
-        Returns:
-            Same bands with polygons filled in by SAM.
-        """
-        if not bands or not self.enable_sam:
-            return bands
-
-        decoder = self._get_sam_decoder()
-        if decoder is None:
-            logger.warning("SAM decoder not available, skipping refinement")
-            return bands
-
-        # Get embeddings
-        embeddings_result = self._get_embeddings(gel_image, image_array)
-        if embeddings_result is None:
-            logger.warning("SAM embeddings not available, skipping refinement")
-            return bands
-
-        embeddings, original_size = embeddings_result
-
-        start_time = time.time()
-
-        # Prepare batch request
-        band_requests = []
-        for i, band in enumerate(bands):
-            band_requests.append(
-                {
-                    "id": i,
-                    "bbox": {
-                        "x": band.bbox_x,
-                        "y": band.bbox_y,
-                        "width": band.bbox_width,
-                        "height": band.bbox_height,
-                    },
-                }
-            )
-
-        # Run batch refinement
-        results = decoder.refine_bands_batch(embeddings, original_size, band_requests)
-
-        # Update bands with SAM polygons
-        for result in results:
-            idx = result["id"]
-            if result["success"] and result["polygon"]:
-                bands[idx].polygon = result["polygon"]
-                bands[idx].detection_source = BandDetectionSource.SAM
-
-        elapsed_ms = (time.time() - start_time) * 1000
-        successful = sum(1 for r in results if r["success"])
-
-        logger.info(f"SAM refinement: {successful}/{len(bands)} bands refined in {elapsed_ms:.1f}ms")
-
-        return bands
 
 
 def detect_bands_preview(

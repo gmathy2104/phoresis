@@ -32,7 +32,6 @@ class BandDetectionSource(StrEnum):
     CV2_VISION = "CV2V"
     MANUAL = "MANUAL"
     YOLO = "YOLO"
-    SAM = "SAM"
     HYBRID = "HYBRID"
 
 

@@ -10204,3 +10204,34 @@ textarea.gv-win-input {
         display: none !important;
     }
 }
+
+/* SAM 2.1 preview. Keep the image legible on either workbench theme. */
+.gv-outline {
+    width: min(30rem, calc(100vw - 2rem));
+    max-height: 90dvh;
+    margin: auto;
+    padding: 1.25rem;
+    color: var(--ga-wb-text);
+    background: var(--ga-wb-surface);
+    border: 1px solid var(--ga-wb-border-2);
+    border-radius: 14px;
+    box-sizing: border-box;
+}
+.gv-outline::backdrop { background: rgb(2 6 23 / 65%); }
+.gv-outline h2 { font-size: 1.1rem; margin: 0 0 1rem; }
+.gv-outline p { font-size: .95rem; line-height: 1.5; margin: 1rem 0; }
+.gv-outline canvas { width: 100%; background: #0f172a; border-radius: 8px; }
+.gv-outline div { display: flex; flex-wrap: wrap; gap: .75rem; justify-content: flex-end; }
+.gv-outline button {
+    border: 1px solid var(--ga-wb-border-2);
+    border-radius: 8px;
+    background: var(--ga-wb-surface-2);
+    color: var(--ga-wb-text);
+    font: inherit;
+    min-height: 44px;
+    padding: .5rem .85rem;
+    cursor: pointer;
+}
+.gv-outline [data-apply] { background: var(--ga-wb-action); color: var(--ga-wb-on-accent); }
+.gv-outline button:disabled { opacity: .5; cursor: default; }
+.gv-outline button:focus-visible { outline: 2px solid var(--ga-wb-accent-text); outline-offset: 3px; }

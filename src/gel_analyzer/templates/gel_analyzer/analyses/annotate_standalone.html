@@ -14,6 +14,15 @@
 {% block content %}
 <!-- Full-screen viewer container -->
 <div id="gel-viewer" class="gv-container">
+    <dialog id="gv-outline" class="gv-outline" aria-labelledby="gv-outline-title">
+        <h2 id="gv-outline-title">Refine outline with SAM 2.1</h2>
+        <canvas width="800" height="320" aria-label="Proposed outline on the image" hidden></canvas>
+        <p role="status"></p>
+        <div>
+            <button type="button" data-cancel autofocus>Cancel</button>
+            <button type="button" data-apply disabled>Apply outline</button>
+        </div>
+    </dialog>
     <!-- Loading Overlay -->
     <div class="gv-loading-overlay" id="loading-overlay">
         <div class="gv-loading-content">
@@ -522,6 +531,10 @@
                 </button>
             </div>
             <div class="gv-context-menu-divider"></div>
+            <button class="gv-context-menu-item" data-action="refine-outline">
+                <i class="bi bi-bounding-box" aria-hidden="true"></i>
+                <span>Refine outline with SAM 2.1</span>
+            </button>
             <button class="gv-context-menu-item" data-action="set-mw">
                 <i class="bi bi-rulers"></i>
                 <span>Set Molecular Weight</span>
@@ -698,7 +711,7 @@
 <!-- Inference (Phase 3: YOLO) -->
 <script src="{% static 'gel_analyzer/js/gel-viewer/inference/inference-utils.js' %}"></script>
 <script src="{% static 'gel_analyzer/js/gel-viewer/inference/inference-engine.js' %}"></script>
-<script src="{% static 'gel_analyzer/js/gel-viewer/inference/sam-decoder-engine.js' %}"></script>
+<script src="{% static 'gel_analyzer/js/gel-viewer/inference/outline-tool.js' %}"></script>
 <script src="{% static 'gel_analyzer/js/gel-viewer/panels/review-panel.js' %}"></script>
 
 <!-- Main Orchestrator (must be last) -->
@@ -734,6 +747,11 @@
             imageHeight: {{ gel_image.height|default:600 }},
             csrfToken: '{{ csrf_token }}',
             isEditable: {% if analysis.is_editable %}true{% else %}false{% endif %},
+            sam2: {
+                worker: '{% static "gel_analyzer/js/gel-viewer/inference/sam2-worker.js" %}',
+                encoder: '{% static "gel_analyzer/ml/sam2/sam2.1_t_encoder.onnx" %}',
+                decoder: '{% static "gel_analyzer/ml/sam2/sam2.1_t_decoder.onnx" %}',
+            },
             bandModelWorkerUrl: '{% static "gel_analyzer/js/gel-viewer/inference/band-model-worker.js" %}',
         });
 

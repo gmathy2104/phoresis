@@ -4,9 +4,7 @@ Build band geometry (bounding boxes) from detected peaks.
 Converts peak positions and widths into band bounding boxes,
 ensuring all bands are within lane boundaries.
 
-NOTE: Polygon refinement is handled by MobileSAM on the frontend.
-The backend returns bands with bbox only (polygon=[]), and the
-frontend automatically refines them using SAM for precise segmentation.
+The editor can request a contour separately. Detection returns a bounding box.
 """
 
 from __future__ import annotations
@@ -62,7 +60,7 @@ class BandGeometryBuilder:
             peaks: List of DetectedPeak from PeakDetector.
             profile: IntensityProfile for coordinate reference.
             lane: Lane model for boundary constraints.
-            image: Optional image for intensity calculation and polygon refinement.
+            image: Optional image for intensity calculation.
 
         Returns:
             List of DetectedBand objects sorted by Y position (top to bottom).
@@ -166,7 +164,7 @@ class BandGeometryBuilder:
                 bbox_y=bbox_y,
                 bbox_width=bbox_width,
                 bbox_height=bbox_height,
-                polygon=[],  # Empty - will be refined by SAM on frontend
+                polygon=[],
                 confidence=confidence,
                 detection_source=BandDetectionSource.AUTO,
                 intensity_raw=intensity_raw,
@@ -280,8 +278,3 @@ class BandGeometryBuilder:
         area_pixels = band_region.size
 
         return intensity_raw, area_pixels
-
-    # NOTE: Polygon refinement removed - now handled by MobileSAM on frontend
-    # See: gel_analyzer/static/gel_analyzer/js/gel-viewer/inference/sam-decoder-engine.js
-    # The backend returns bands with empty polygons (bbox only), and the frontend
-    # automatically refines them using SAM for precise segmentation.

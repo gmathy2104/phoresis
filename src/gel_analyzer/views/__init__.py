@@ -41,7 +41,6 @@ from .api import (
     api_band_detail,
     api_band_estimate_mw,
     api_band_split,
-    api_bands_bulk_update_polygons,
     api_bulk_delete_bands,
     api_bulk_delete_lanes,
     api_bulk_lanes,
@@ -70,7 +69,6 @@ from .api import (
     api_lane_match_template,
     api_lanes,
     api_readout_reference,
-    api_sam_embeddings,
     api_task_status,
 )
 from .band_model_api import api_band_model_context, api_band_model_preview, api_band_model_save
@@ -161,9 +159,6 @@ __all__ = [
     "api_analysis_apply_multi_calibration",
     "api_analysis_multi_calibration",
     "api_band_estimate_mw",
-    # SAM Embeddings API
-    "api_sam_embeddings",
-    "api_bands_bulk_update_polygons",
     # Training views (admin only)
     "template_training_list_view",
     "template_calibration_view",

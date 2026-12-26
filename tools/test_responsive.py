@@ -15,8 +15,7 @@ pytestmark = pytest.mark.django_db(transaction=True)
 
 
 @pytest.fixture
-def page(live_server, client, django_user_model, settings):
-    from playwright.sync_api import sync_playwright
+def signed_in(client, django_user_model):
 
     assert find("phoresis_ui/css/output.css"), "Run npm run build:css first"
     user = django_user_model.objects.create_superuser(
@@ -42,7 +41,13 @@ def page(live_server, client, django_user_model, settings):
         gel_type=GelImage.GelType.SDS_PAGE,
         uploaded_by=user,
     )
-    GelAnalysis.objects.create(gel_image=image, name="Long_analysis_name_" * 3, created_by=user)
+    return GelAnalysis.objects.create(gel_image=image, name="Long_analysis_name_" * 3, created_by=user)
+
+
+@pytest.fixture
+def page(live_server, client, signed_in, settings):
+    from playwright.sync_api import sync_playwright
+
     errors = []
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel=os.getenv("PHORESIS_BROWSER"))
@@ -160,3 +165,79 @@ def test_button_and_badge_contrast(page):
             low, high = sorted((_luminance(background), _luminance(foreground)))
             ratio = (high + 0.05) / (low + 0.05)
             assert ratio >= 4.5, (theme, label, ratio)
+
+
+@pytest.fixture
+def shape(signed_in, settings, tmp_path):
+    from io import BytesIO
+
+    from PIL import Image, ImageDraw
+
+    from django.core.files.base import ContentFile
+
+    from gel_analyzer.models import Band, Lane
+
+    settings.MEDIA_ROOT = tmp_path
+    analysis = signed_in
+    image = analysis.gel_image
+    picture = Image.new("RGB", (500, 300), "#dcdcdc")
+    ImageDraw.Draw(picture).rectangle((110, 90, 389, 179), fill="#1e3c6e")
+    png = BytesIO()
+    picture.save(png, "PNG")
+    image.width, image.height = picture.size
+    image.display_file.save("shape.png", ContentFile(png.getvalue()))
+    lane = Lane.objects.create(analysis=analysis, lane_number=1, x=50, y=10, width=400, height=280)
+    band = Band.objects.create(
+        lane=lane,
+        position_y=135,
+        bbox_x=100,
+        bbox_y=85,
+        bbox_width=300,
+        bbox_height=100,
+        created_by=analysis.created_by,
+    )
+    return analysis, band
+
+
+def test_sam2_preview(shape, page):
+    """Exercise the actual ONNX files, a non-square image and the normal edit endpoint."""
+    analysis, band = shape
+    requests = []
+    page.on("request", lambda r: requests.append(r.url))
+    page.on("console", lambda m: print(m.text[:400]) if m.type == "error" else None)
+    page.goto(f"/analyses/{analysis.pk}/annotate/")
+    target = page.locator(f"#band-{band.pk}")
+    target.wait_for()
+    assert not any(url.endswith(".onnx") for url in requests)
+
+    def propose():
+        target.click(button="right")
+        page.get_by_role("button", name="Refine outline with SAM 2.1").click()
+        dialog = page.locator("#gv-outline")
+        dialog.wait_for()
+        page.wait_for_function(
+            """() => /proposed outline|could not|unchanged|No outline|Cannot prepare/i.test(
+                document.querySelector('#gv-outline [role=status]').textContent)""",
+            timeout=90000,
+        )
+        assert dialog.locator("canvas").is_visible(), dialog.inner_text()
+
+    propose()
+    page.keyboard.press("Escape")
+    assert not page.locator("#gv-outline").is_visible()
+    assert page.locator(f"rect#band-{band.pk}").count() == 1
+    assert not any("/api/bands/" in url for url in requests)
+    propose()
+    with page.expect_response(
+        lambda r: r.request.method == "PUT" and r.url.endswith(f"/api/bands/{band.pk}/")
+    ) as response:
+        page.get_by_role("button", name="Apply outline").click()
+    assert response.value.ok
+    assert len([url for url in requests if url.endswith(".onnx")]) == 2
+    assert target.count() == 1
+    page.reload()
+    polygon = page.locator(f"polygon#band-{band.pk}")
+    polygon.wait_for()
+    box = polygon.evaluate("el => { const {x,y,width,height} = el.getBBox(); return {x,y,width,height}; }")
+    assert abs(box["x"] - 110) < 6 and abs(box["y"] - 90) < 6
+    assert abs(box["width"] - 280) < 8 and abs(box["height"] - 90) < 8

@@ -246,18 +246,6 @@
         // Image crop events
         CROP_REQUESTED: 'image:crop:requested',
 
-        // SAM decoder events (MobileSAM polygon refinement)
-        SAM_DECODER_INITIALIZING: 'sam:decoder:initializing',
-        SAM_DECODER_READY: 'sam:decoder:ready',
-        SAM_EMBEDDINGS_LOADING: 'sam:embeddings:loading',
-        SAM_EMBEDDINGS_READY: 'sam:embeddings:ready',
-        SAM_EMBEDDINGS_ERROR: 'sam:embeddings:error',
-        SAM_POLYGON_REFINED: 'sam:polygon:refined',
-        SAM_BATCH_STARTED: 'sam:batch:started',
-        SAM_BATCH_PROGRESS: 'sam:batch:progress',
-        SAM_BATCH_COMPLETE: 'sam:batch:complete',
-        SAM_ERROR: 'sam:error',
-
         // Threshold events (boundary-centric integration)
         THRESHOLD_CHANGED: 'detection:threshold:changed',
 

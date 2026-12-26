@@ -1,0 +1,8 @@
+Meta Segment Anything Model 2.1 Hiera Tiny
+Copyright (c) Meta Platforms, Inc. and affiliates.
+Distributed under the Apache License, Version 2.0 (see LICENSE.txt).
+Source: https://github.com/facebookresearch/sam2
+Weights: https://huggingface.co/facebook/sam2.1-hiera-tiny/blob/main/sam2.1_hiera_tiny.pt
+Phoresis exported the image encoder and single-box decoder to ONNX, with fixed
+shapes, simplified graphs and 1024-pixel mask logits. No retraining was performed.
+See scripts/export_sam2.py and docs/MODELS.md in the Phoresis repository.

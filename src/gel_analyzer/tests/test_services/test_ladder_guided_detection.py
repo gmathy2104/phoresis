@@ -40,7 +40,7 @@ def test_a_peak_is_given_to_one_template_band_only():
         SimpleNamespace(band_order=order, mw_kda=mw, expected_rf=rf, expected_rf_tolerance=0.05)
         for order, mw, rf in ((1, 250, 0.1), (2, 100, 0.12), (3, 50, 0.5), (4, 10, 0.9))
     ]
-    matched = BandDetectionService(enable_sam=False)._match_template_bands(peaks, expected, lane)
+    matched = BandDetectionService()._match_template_bands(peaks, expected, lane)
     # band 2 sits at the Rf of the peak band 1 already took: it stays unmatched
     assert [(b.position_y, b.estimated_mw_kda, b.template_band_order) for b in matched] == [
         (10, 250, 1),
@@ -77,7 +77,7 @@ def test_a_guided_run_saves_the_template_bands_and_calibrates(ladder_lane, test_
         )
 
     image = _ladder_image((60, 120, 200, 300, 380, 440))
-    result = BandDetectionService(enable_sam=False)._detect_ladder_guided(ladder_lane, image, template, test_user)
+    result = BandDetectionService()._detect_ladder_guided(ladder_lane, image, template, test_user)
 
     assert result.success
     assert [(b.position_y, b.estimated_mw_kda) for b in result.bands] == list(
@@ -96,7 +96,7 @@ def test_a_guided_run_saves_the_template_bands_and_calibrates(ladder_lane, test_
 def test_a_guided_run_without_peaks_or_that_breaks_saves_nothing(ladder_lane, test_user):
     template = LadderTemplate.objects.create(name="Guided", code="GUIDED")
     LadderBandDefinition.objects.create(template=template, mw_kda=250, band_order=1, expected_rf=0.1)
-    service = BandDetectionService(enable_sam=False)
+    service = BandDetectionService()
 
     blank = service._detect_ladder_guided(ladder_lane, np.zeros((500, 400), dtype=np.uint8), template, test_user)
     broken = service._detect_ladder_guided(ladder_lane, None, template, test_user)

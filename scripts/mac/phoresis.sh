@@ -537,16 +537,27 @@ SQL
   ok "PostgreSQL on port $PG_PORT: database $name, role $user"
 }
 
-lfs_models() { # the ML models are Git LFS files; without git-lfs a clone holds 134-byte pointers (AGENTS.md §4)
-  local pointer=0 file
-  for file in "$ROOT"/src/gel_analyzer/static/gel_analyzer/ml/*.onnx "$ROOT"/src/gel_analyzer/static/gel_analyzer/ml/sam/*; do
-    [ -f "$file" ] || continue
-    [ "$(stat -f %z "$file")" -lt 1024 ] && pointer=1
+missing_lfs_asset() {
+  local asset="$ROOT/src/gel_analyzer/static/gel_analyzer" file
+  for file in "$asset/ml/gel_analysis.onnx" "$asset/ml/bands_2026-10-23.onnx" \
+      "$asset/ml/sam2/sam2.1_t_encoder.onnx" "$asset/ml/sam2/sam2.1_t_decoder.onnx" \
+      "$asset/js/vendor/onnxruntime/ort-wasm-simd-threaded.jsep.wasm"; do
+    if [ ! -f "$file" ] || [ "$(stat -f %z "$file")" -lt 1048576 ]; then
+      printf '%s' "$file"
+      return 0
+    fi
   done
-  [ "$pointer" = 1 ] || return 0
-  info "ML models are Git LFS pointers: fetching the real files"
+}
+
+lfs_models() {
+  local missing
+  missing="$(missing_lfs_asset)"
+  [ -n "$missing" ] || return 0
+  info "Incomplete browser asset: $missing. Fetching Git LFS files"
   (cd "$ROOT" && git lfs install --local >/dev/null && git lfs pull) ||
-    warn "git lfs pull failed: band detection will not work until it succeeds"
+    fail "Could not fetch browser models. Check Git LFS access and try again."
+  missing="$(missing_lfs_asset)"
+  [ -z "$missing" ] || fail "Incomplete file after git lfs pull: $missing"
 }
 
 build_code() {
@@ -894,7 +905,7 @@ cmd_update() {
     ok "Already up to date ($(git describe --tags --always))"
     return 0
   fi
-  lfs_models
+  if [ "${PHORESIS_SKIP_LFS:-0}" != 1 ]; then lfs_models; fi
   cmd_backup_quiet || warn "Backup before update failed: continuing"
   build_code
   stop_services
