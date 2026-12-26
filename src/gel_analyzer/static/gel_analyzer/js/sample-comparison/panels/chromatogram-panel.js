@@ -354,7 +354,19 @@
                 .attr('stroke', 'rgba(255,255,255,0.3)');
         }
 
+        _markPinnedTrace() {
+            const id = this.container.dataset.pinnedTrace;
+            this.container.querySelectorAll('.profile-line, .dm-legend-item').forEach(el => {
+                const pinned = !!id && el.dataset.sampleId === id;
+                el.classList.toggle('dm-pinned-trace', pinned);
+                if (pinned && el.classList.contains('profile-line')) el.parentNode.append(el);
+            });
+        }
+
         _setupEvents() {
+            const pinned = () => this._markPinnedTrace();
+            this.container.addEventListener('ga:trace-pin', pinned);
+            this._disposers.push(() => this.container.removeEventListener('ga:trace-pin', pinned));
             this._on(ComparisonEvents.DATA_LOADED, () => this._renderProfiles());
             this._on(ComparisonEvents.SAMPLE_ADDED, () => this._renderProfiles());
             this._on(ComparisonEvents.SAMPLE_REMOVED, () => this._renderProfiles());
@@ -595,6 +607,7 @@
             });
 
             this._renderLegend(this.profileDataSets);
+            this._markPinnedTrace();
             // Redraw at the zoom window kept across this render (or the full view).
             this._applyZoom();
         }
@@ -948,6 +961,7 @@
 
             // Update legend selection
             this._updateLegendSelection(sampleId);
+            this._markPinnedTrace();
             global.GelAnalyzer.ChartUtils?.spacePeakLabels(this.peakGroup, this.width, this.height, 'sampleId', sampleId);
         }
 

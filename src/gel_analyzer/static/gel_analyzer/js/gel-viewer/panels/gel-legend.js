@@ -125,9 +125,14 @@
                 </div>` : '<div class="gv-legend-mode"><span class="gv-legend-label">Bands by type</span></div>';
 
             const focused = this.container.contains(document.activeElement) ? document.activeElement.dataset.colourBy : null;
+            const legend = this.container.querySelector('details');
+            const open = legend ? legend.open : global.innerWidth >= 1500;
             this.container.innerHTML = `${toggle}
+                <details class="gv-legend-key" ${open ? 'open' : ''}>
+                <summary>Colour key</summary>
                 <ul class="gv-legend-list gv-legend-swatches">${swatches.join('')}</ul>
-                <ul class="gv-legend-list gv-legend-lanes">${lanes.join('')}</ul>`;
+                <ul class="gv-legend-list gv-legend-lanes">${lanes.join('')}</ul>
+                </details>`;
             this.container.hidden = false;
 
             this.container.querySelectorAll('[data-colour-by]').forEach((button) => {

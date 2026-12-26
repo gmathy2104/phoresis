@@ -698,7 +698,7 @@
     overflow: auto;
     padding: 8px;
     align-items: center;
-    justify-content: center;
+    justify-content: safe center;
 }
 
 .dm-magnified-gel-card {
@@ -2343,4 +2343,32 @@
     paint-order: stroke;
     stroke: var(--ga-wb-surface);
     stroke-width: 2px;
+}
+
+/* Full gels are drawn at native resolution, then fitted within each card. */
+.dm-panel-expanded:has(.ga-cmp-strips:not([hidden])) .dm-gel-zoom { display: none; }
+.dm-panel-expanded .dm-magnified-gel-card {
+    flex: 1 0 min(320px, 100%);
+    min-width: 0;
+    height: 100%;
+    max-width: none;
+}
+.dm-panel-expanded .dm-magnified-gel-canvas-wrap {
+    flex: 1;
+    min-height: 0;
+    container-type: size;
+}
+.dm-panel-expanded .dm-magnified-gel-canvas {
+    flex: none;
+    width: min(100cqw, calc(100cqh * var(--gel-ratio, 2)));
+    height: auto;
+    max-height: 100%;
+    transform: translate(var(--gel-x), var(--gel-y)) scale(var(--gel-scale));
+}
+.ga-cmp-strips [data-key] { cursor: pointer; }
+.ga-cmp-strips .ga-lst-card.is-selected,
+.ga-cmp-strips .ga-lst-strip.is-selected {
+    outline: 2px solid var(--ga-wb-accent-text);
+    outline-offset: 1px;
+    border-radius: 3px;
 }

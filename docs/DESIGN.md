@@ -95,6 +95,15 @@ and fill its `content` block. Standalone tools use `gel_analyzer/_ga_base_minima
   grid column on narrow screens so a truncated filename cannot widen an implicit grid track.
 - Analysis detail loads the Handsontable styles and `gel-preview.css` only when there are lanes.
 
+### Annotation tools
+
+- Above 768px the annotation tools sit on the left. Zoom and Save move into the
+  header. The chevron switches between icons and labelled tools. Labels start
+  visible at 1500 × 840 and above unless the user has chosen a preference.
+  At 768px and below, the same controls return to the bottom toolbar.
+- Keep the original controls and IDs when switching layouts. Keyboard shortcuts,
+  shape selection, review state and tour targets must survive a resize.
+
 ### Densitometry and comparison
 
 - Size the workbench against the available CSS viewport. At 960px and above it uses four
@@ -113,6 +122,15 @@ and fill its `content` block. Standalone tools use `gel_analyzer/_ga_base_minima
   command runs. Shift+F10 or the Menu key on a focused panel control opens the menu.
   Arrow keys navigate, Enter activates and Escape closes. Keep native menus on form
   inputs and links. Shared workbench menus live in `js/shared/workbench-menu.js`.
+- Expand a panel and choose **Alongside** to work with a second panel. The same
+  panels move into the expanded view and return to their slots on Escape or Restore.
+  Selection stays in sync. At 1120px or below, and in portrait orientation, the
+  panels stack and scroll vertically when necessary.
+- In the expanded gel, **Fit** is 100%. Zoom up to 600% and drag to pan, or use
+  the arrow keys while a zoom control has focus. In comparison, choose **Crops**
+  to see full gels. **Pin trace** keeps the chosen profile dashed while browsing
+  other lanes. Hiding the trace or closing its panel removes the highlight.
+  Pinning does not change the comparison reference or saved results.
 - Report, help and settings cards keep actions visible and scroll the body. The sample
   selector can use the whole screen on small devices. Size the quantification canvas from
   its frame and let its renderer apply the device pixel ratio.

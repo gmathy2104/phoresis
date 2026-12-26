@@ -3318,7 +3318,7 @@
             if (indicator) {
                 indicator.hidden = count === 0;
                 const label = indicator.querySelector('span');
-                if (label) label.textContent = plural(count, 'unsaved change');
+                if (label) label.textContent = indicator.title = plural(count, 'unsaved change');
             }
             document.getElementById('save-btn')?.classList.toggle('has-changes', count > 0);
 

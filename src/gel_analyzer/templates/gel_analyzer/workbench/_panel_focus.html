@@ -1,0 +1,35 @@
+<div class="dm-magnify-overlay" id="panel-magnify-overlay" role="dialog" aria-modal="true" aria-labelledby="magnify-title" hidden>
+    <div class="dm-magnify-modal">
+        <div class="dm-magnify-header">
+            <span class="dm-magnify-title" id="magnify-title">Expanded view</span>
+            <div class="dm-focus-nav" role="group" aria-label="Lane">
+                <button type="button" class="ga-wb-iconbtn" data-focus="previous" aria-label="Previous lane" title="Previous lane">
+                    <i class="bi bi-chevron-left" aria-hidden="true"></i>
+                </button>
+                <select class="ga-wb-select" aria-label="Selected lane" data-focus="lane"></select>
+                <button type="button" class="ga-wb-iconbtn" data-focus="next" aria-label="Next lane" title="Next lane">
+                    <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                </button>
+            </div>
+            <button type="button" class="ga-wb-btn" data-focus="pin" aria-pressed="false" hidden>
+                <i class="bi bi-pin-angle" aria-hidden="true"></i><span>Pin trace</span>
+            </button>
+            <label class="dm-focus-pair">
+                <span>Alongside</span>
+                <select class="ga-wb-select" data-focus="pair" aria-label="Show alongside"></select>
+            </label>
+            <button type="button" class="ga-wb-iconbtn dm-magnify-close" id="magnify-close" title="Restore layout (Esc)" aria-label="Restore layout">
+                <i class="bi bi-fullscreen-exit" aria-hidden="true"></i>
+            </button>
+        </div>
+        <template id="focus-zoom-tools">
+            <div class="dm-gel-zoom" role="group" aria-label="Gel zoom">
+                <button type="button" class="ga-wb-iconbtn" data-zoom="out" title="Zoom out" aria-label="Zoom out"><i class="bi bi-dash" aria-hidden="true"></i></button>
+                <output aria-label="Zoom relative to fit">100%</output>
+                <button type="button" class="ga-wb-iconbtn" data-zoom="in" title="Zoom in, then drag or use arrow keys to pan" aria-label="Zoom in"><i class="bi bi-plus" aria-hidden="true"></i></button>
+                <button type="button" class="ga-wb-btn" data-zoom="fit" title="Fit the gel to this panel">Fit</button>
+            </div>
+        </template>
+        <div class="dm-magnify-content" id="magnify-content"></div>
+    </div>
+</div>

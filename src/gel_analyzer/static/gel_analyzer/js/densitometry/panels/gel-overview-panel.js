@@ -123,6 +123,13 @@
             // Show loading state initially
             this._showLoading();
 
+            this.zoomView = { zoom: 1, x: 0, y: 0 };
+            this.container.addEventListener('ga:gel-zoom', event => {
+                this.zoomView = event.detail;
+                if (!this.imageLoaded || !this.canvas) return;
+                this._calculateFit();
+                this._render();
+            });
             this._setupEvents();
             this._setupPanelButtons();
 
@@ -255,9 +262,11 @@
             // Apply 90% padding factor
             this.scale = fitScale * 0.9;
 
-            // Cap maximum scale at 60% for comfort
-            if (this.scale > 0.6 && this.image.width > 500) {
-                this.scale = 0.6;
+            const focus = this.container.classList.contains('dm-panel-expanded');
+            if (focus) {
+                this.scale = fitScale * 0.96 * this.zoomView.zoom;
+            } else if (this.image.width > 500) {
+                this.scale = Math.min(this.scale, 0.6);
             }
 
             // Center the image
@@ -265,6 +274,10 @@
             const scaledHeight = this.image.height * this.scale;
             this.offsetX = (this.canvas.width - scaledWidth) / 2;
             this.offsetY = (this.canvas.height - scaledHeight) / 2;
+            if (focus) {
+                this.offsetX += this.zoomView.x * Math.max(0, -this.offsetX);
+                this.offsetY += this.zoomView.y * Math.max(0, -this.offsetY);
+            }
         }
 
         /**
@@ -550,8 +563,8 @@
         _getCanvasPoint(event) {
             const rect = this.canvas.getBoundingClientRect();
             return {
-                x: event.clientX - rect.left,
-                y: event.clientY - rect.top,
+                x: (event.clientX - rect.left) * this.canvas.width / rect.width,
+                y: (event.clientY - rect.top) * this.canvas.height / rect.height,
             };
         }
 

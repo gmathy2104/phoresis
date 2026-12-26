@@ -1015,38 +1015,6 @@ body.ga-minimal {
     border-bottom-color: rgba(15, 23, 42, 0.95);
 }
 
-/* Keep centred tooltips inside the viewport when a group starts or ends
-   a wrapped row. Navigate and Save already align theirs towards the centre,
-   so those two groups can still sit flush against the toolbar edges. */
-@media (min-width: 769px) {
-    .gv-toolbar {
-        --tooltip-gutter: 56px;
-        padding-inline: var(--tooltip-gutter);
-    }
-    .gv-toolbar > .gv-toolbar-group:first-child {
-        margin-left: calc(-1 * var(--tooltip-gutter));
-    }
-    .gv-toolbar-save {
-        margin-right: calc(-1 * var(--tooltip-gutter));
-    }
-    .gv-toolbar [data-tooltip]::after {
-        width: max-content;
-        max-width: 160px;
-        white-space: normal;
-    }
-}
-
-/* The toolbar's first buttons sit at the screen's left edge: their tooltip starts at the button instead of being
-   centred on it ("Select (V)" ran ~8 px off the screen). */
-.gv-toolbar > .gv-toolbar-group:first-child > [data-tooltip]::after {
-    left: 0;
-    transform: none;
-}
-.gv-toolbar > .gv-toolbar-group:first-child > [data-tooltip]::before {
-    left: 12px;
-    transform: none;
-}
-
 /* ==========================================================================
    Context Menu
    ========================================================================== */
@@ -9962,6 +9930,14 @@ textarea.gv-win-input {
     line-height: 14px;
 }
 
+.gv-legend-key summary {
+    cursor: pointer;
+    pointer-events: auto;
+    font-weight: 500;
+    color: var(--ga-wb-text);
+}
+.gv-legend-key[open] .gv-legend-list { margin-top: 6px; }
+
 /* On a phone the switch stays; the swatches would cover the gel. */
 @media (max-width: 700px) {
     .gv-legend {
@@ -9970,7 +9946,7 @@ textarea.gv-win-input {
         padding: 5px 8px;
     }
 
-    .gv-legend-list {
+    .gv-legend-key {
         display: none;
     }
 }
@@ -10249,3 +10225,122 @@ textarea.gv-win-input {
 .gv-outline [data-apply] { background: var(--ga-wb-action); color: var(--ga-wb-on-accent); }
 .gv-outline button:disabled { opacity: .5; cursor: default; }
 .gv-outline button:focus-visible { outline: 2px solid var(--ga-wb-accent-text); outline-offset: 3px; }
+
+/* Annotation: keep the original phone toolbar below the gel. */
+.gv-workspace { display: contents; }
+.gv-tool-caption, #gv-tool-labels { display: none; }
+@media (min-width: 769px) {
+    .gv-workspace {
+        display: flex;
+        flex: 1 1 0;
+        min-height: 0;
+    }
+    .gv-workspace .gv-toolbar {
+        --tool-height: clamp(27px, calc(5vh - 7px), 36px);
+        --tool-width: 36px;
+        display: flex;
+        flex-direction: column;
+        flex-wrap: nowrap;
+        flex: none;
+        gap: 0;
+        padding: 4px 5px;
+        overflow: hidden auto;
+        scrollbar-width: thin;
+        background: var(--ga-wb-surface);
+        border: 0;
+        border-right: 1px solid var(--ga-wb-border);
+        color-scheme: dark;
+    }
+    :root[data-theme="light"] .gv-workspace .gv-toolbar { color-scheme: light; }
+    .gv-toolbar.gv-labelled { --tool-width: 144px; }
+    .gv-workspace .gv-toolbar-group {
+        flex-direction: column;
+        gap: 1px;
+        padding: 3px 0;
+        border: none;
+        border-top: 1px solid var(--ga-wb-border);
+    }
+    .gv-workspace .gv-toolbar-label { display: none; }
+    .gv-workspace .gv-toolbar-btn, #gv-tool-labels {
+        width: var(--tool-width);
+        height: var(--tool-height);
+        flex: none;
+        display: flex;
+    }
+    #gv-tool-labels {
+        position: sticky;
+        top: -4px;
+        z-index: 3;
+        background: var(--ga-wb-surface);
+        color: var(--ga-wb-accent-text);
+    }
+    .gv-workspace .gv-toolbar-btn::before,
+    .gv-workspace .gv-toolbar-btn::after { display: none; }
+    .gv-labelled .gv-tool-caption {
+        display: block;
+        font-size: 0.8125rem;
+        line-height: 1.2;
+        font-weight: 500;
+        text-align: left;
+    }
+    .gv-labelled .gv-toolbar-btn {
+        justify-content: flex-start;
+        padding-inline: 8px;
+        gap: 8px;
+    }
+    .gv-labelled .gv-toolbar-btn > .bi:first-child { width: 18px; text-align: center; }
+    .gv-workspace .gv-toolbar-group-danger { margin-top: auto; }
+    .gv-workspace .gv-dropdown-menu {
+        position: fixed;
+        transition: opacity .12s;
+        max-height: calc(100dvh - 12px);
+        overflow-y: auto;
+        margin: 0;
+    }
+    .gv-workspace .gv-dropdown-trigger { padding-right: 0 !important; }
+    .gv-wb-bar .ga-wb-row > .gv-toolbar-save { margin: 0; padding: 0; }
+    .gv-wb-bar .ga-wb-row > .gv-toolbar-group { border: 0; padding: 0; }
+    .gv-wb-bar .ga-wb-row, .gv-wb-bar .ga-wb-right { flex-wrap: nowrap; }
+    .gv-wb-bar .ga-wb-right { flex: none; }
+    .gv-wb-bar .ga-wb-title { max-width: 18vw; min-width: 0; }
+    .gv-wb-bar .gv-unsaved-indicator[hidden] { display: none; }
+    .gv-wb-bar .gv-toolbar-save { gap: 4px; }
+    .gv-wb-bar .gv-unsaved-indicator { min-width: 0; }
+    .gv-wb-bar .ga-wb-badge { max-width: 14vw; overflow: hidden; }
+    .gv-workspace .gv-shortcuts-hint { bottom: 10px; left: 10px; padding: 4px 8px; z-index: 20; }
+    .gv-shortcuts-hint summary { cursor: pointer; color: var(--ga-wb-text); font-size: 12px; }
+    .gv-shortcuts-hint[open] { max-height: 65%; overflow: auto; }
+    .gv-shortcuts-hint summary + span { margin-top: 6px; }
+    .gv-wb-bar .ga-wb-crumbs { max-width: 16vw; overflow: hidden; }
+}
+@media (min-width: 769px) and (max-width: 1480px) {
+    .gv-wb-bar .ga-wb-crumbs { display: none; }
+}
+@media (min-width: 769px) and (max-width: 1190px) {
+    .gv-wb-bar .ga-wb-badge--assay { display: none; }
+}
+@media (min-width: 769px) and (max-height: 680px) {
+    .gv-workspace .gv-toolbar:not(.gv-labelled) .gv-toolbar-group {
+        display: grid;
+        width: 73px;
+        grid-template-columns: repeat(2, 36px);
+    }
+    .gv-workspace .gv-toolbar:not(.gv-labelled) #gv-tool-labels { width: 73px; }
+}
+@media (min-width: 769px) and (pointer: coarse) {
+    .gv-workspace .gv-toolbar { --tool-height: 44px; }
+}
+
+@media (min-width: 769px) and (max-width: 1399px) {
+    .gv-wb-bar .gv-unsaved-indicator span {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        clip-path: inset(50%);
+        overflow: hidden;
+    }
+}
+@media (min-width: 769px) and (max-width: 1010px) {
+    .gv-wb-bar .ga-wb-row { gap: 5px; }
+    .gv-wb-bar .ga-wb-badge, .gv-wb-bar .ga-wb-views i { display: none; }
+}

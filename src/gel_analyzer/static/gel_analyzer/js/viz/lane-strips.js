@@ -634,6 +634,13 @@
       return rec;
     }
 
+    select(key) {
+      this._selected = key == null ? null : String(key);
+      this.container.querySelectorAll('[data-key]').forEach(node => {
+        node.classList.toggle('is-selected', node.dataset.key === this._selected);
+      });
+    }
+
     _applyHighlight() {
       var key = this._hl;
       var on = key != null && this._keys.has(key);
@@ -831,6 +838,7 @@
         });
       }
       this._applyHighlight();
+      if (this._selected != null) this.select(this._selected);
     }
   }
 
@@ -853,6 +861,7 @@
       // Viz.mount attaches the root after the panels' init(): the width is only measurable now.
       handle.getPanel('strips').render();
       return {
+        select: function (key) { handle.getPanel('strips').select(key); },
         update: function (opts) {
           var panel = handle.getPanel('strips');
           Object.keys(opts || {}).forEach(function (key) { panel.options[key] = opts[key]; });

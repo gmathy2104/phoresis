@@ -1597,7 +1597,11 @@ On this page Densitometry is always the link `#ga-wb-view-densitometry`: `_updat
 `aria-disabled`, title from `data-title-off`) while the gel has no band, live, and the template refuses a click on it
 greyed with that title as the reason (a greyed link would still follow).
 
-Save sits at the right end of the toolbar (`.gv-toolbar-save`): `#unsaved-indicator` ("N unsaved changes",
+`tool-rail.js` moves the annotation toolbar to the left above 768 px. The chevron toggles text labels
+and remembers the choice locally when storage is available. Zoom and Save move into the workbench header.
+On phones they return to the bottom toolbar. The same elements keep their IDs and event handlers.
+
+The Save group (`.gv-toolbar-save`) includes `#unsaved-indicator` ("N unsaved changes",
 `StateManager.pendingCount()`, `hidden` at 0) and `#save-btn` (`.has-changes`, `.saving`, `.saved`), both written by
 `GelViewerApp._refreshStatus()` with the status bar's `#lane-count` / `#band-count`.
 
