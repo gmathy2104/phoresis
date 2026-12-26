@@ -810,9 +810,16 @@
         var side = cals.length && uncals.length && width - groupW - BODY_GAP >= NARROW;
         var mainW = side ? width - groupW - BODY_GAP : width;
         var Hp = mainW >= NARROW ? 300 : 260;
-        // Reserve room for the calibration notice, card title and footer.
-        // On very short panels keep a minimum strip height and allow scrolling.
-        if (this._panel && !cals.length) Hp = Math.min(Hp, Math.max(92, this._height - 158));
+        if (this._panel && !cals.length) {
+          // The comparison grid uses a 6px gap. Leave room for the notice,
+          // then fit whole rows with at least 180px of image when possible.
+          // Very short panels get one scrollable row with a 92px minimum.
+          var available = this._height - 72;
+          var rowChrome = HEAD_H + 2 + 52 + 6;  // title, footer and gap
+          var across = Math.max(1, Math.floor((width - UNCAL_PAD + 6) / (cardW + 6)));
+          var rows = Math.min(Math.ceil(uncals.length / across), Math.max(1, Math.floor(available / (180 + rowChrome))));
+          Hp = Math.min(Hp, Math.max(92, Math.floor(available / rows) - rowChrome));
+        }
         if (cals.length) this._drawMain(cals, mainW, Hp, notes);
         if (uncals.length) this._drawUncal(uncals, side ? groupW : width, Hp, !side && cals.length > 0, !cals.length, notes);
       }

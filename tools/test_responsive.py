@@ -407,6 +407,7 @@ def test_workbench_layout(workbenches, page):
             (1366, 768),
             (1440, 900),
             (1920, 1080),
+            (2048, 1536),
             (2560, 1440),
             (3440, 1440),
             (3840, 2160),
@@ -434,6 +435,14 @@ def test_workbench_layout(workbenches, page):
                 return boxes.length >= 2 && boxes.every((b,i) => !i || b.y >= boxes[i-1].bottom);
             }""")
             if url == comparison:
+                if width == 2048:
+                    # At this width the preview wraps onto a second row.
+                    page.wait_for_function("""() => {
+                        const host = document.querySelector('.ga-cmp-strips');
+                        const cards = [...host.querySelectorAll('.ga-lst-card')];
+                        return cards.length === 8 && cards.every(card =>
+                            card.getBoundingClientRect().bottom <= host.getBoundingClientRect().bottom + 1);
+                    }""")
                 assert page.locator(".dm-chart-legend-panel").evaluate("""legend => {
                     const box = legend.getBoundingClientRect();
                     const plot = legend.parentElement.querySelector('svg').getBoundingClientRect();
