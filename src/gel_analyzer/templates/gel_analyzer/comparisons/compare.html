@@ -92,21 +92,7 @@
          MW/Pos axis-mode toggle + POI-only checkbox) now live inside the
          generated chromatogram panel header for 100% parity with the baseline. -->
     <div id="sample-comparison-app" class="dm-viz-host" data-tour="cmp-panels"></div>
-</div>
-
-<!-- Panel Magnify Overlay -->
-<div class="dm-magnify-overlay" id="panel-magnify-overlay">
-    <div class="dm-magnify-modal">
-        <div class="dm-magnify-header">
-            <span class="dm-magnify-title" id="magnify-title">Panel View</span>
-            <button class="dm-magnify-close" id="magnify-close" title="Close (ESC)">
-                <i class="bi bi-x-lg"></i>
-            </button>
-        </div>
-        <div class="dm-magnify-content" id="magnify-content">
-            <!-- Panel content moves here when expanded -->
-        </div>
-    </div>
+    {% include 'gel_analyzer/workbench/_panel_focus.html' %}
 </div>
 
 <!-- Save Comparison Modal -->
@@ -422,6 +408,7 @@
 <script src="{% static 'gel_analyzer/js/shared/readout-charts.js' %}"></script>
 <script src="{% static 'gel_analyzer/js/shared/workbench-summary.js' %}"></script>
 <script src="{% static 'gel_analyzer/js/shared/workbench-menu.js' %}"></script>
+<script src="{% static 'gel_analyzer/js/shared/panel-focus.js' %}"></script>
 <script src="{% static 'gel_analyzer/js/shared/chromatogram-utils.js' %}"></script>
 <script src="{% static 'gel_analyzer/js/sample-comparison/comparison-kinds.js' %}"></script>
 <script>

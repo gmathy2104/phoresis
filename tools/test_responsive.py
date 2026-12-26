@@ -586,3 +586,104 @@ def test_annotation_context_shortcuts(saved_grid, page):
     menu.get_by_text("Toggle Band Editor").click()
     page.locator("#band-table-panel").wait_for()
     assert not menu.is_visible()
+
+
+def test_annotation_tool_rail(saved_grid, page):
+    """The rail reuses the phone controls and preserves the chosen tool and shape."""
+    analysis, band = saved_grid
+    url = f"/analyses/{analysis.pk}/annotate/"
+    page.set_viewport_size({"width": 1280, "height": 720})
+    page.goto(url)
+    page.locator(f"#lane-{band.lane_id}").wait_for()
+    rail = page.locator("#gv-annotation-tools")
+    toggle = rail.locator("#gv-tool-labels")
+    assert toggle.get_attribute("aria-expanded") == "false"
+    assert rail.evaluate("r => r.clientWidth < 60 && r.scrollHeight <= r.clientHeight + 1")
+    assert page.locator(".gv-wb-bar #save-btn").count() == 1
+    toggle.click()
+    assert page.locator("[data-tool=select] .gv-tool-caption").is_visible()
+    lane = rail.locator("[data-tool=lane]")
+    lane.click()
+    lane.click()
+    rail.locator("[data-lane-shape=POLYGON]").click()
+    assert rail.locator("[data-lane-shape=POLYGON].active").count() == 1
+    page.set_viewport_size({"width": 390, "height": 844})
+    rail.locator("#save-btn").wait_for()
+    assert rail.get_attribute("aria-orientation") == "horizontal"
+    assert rail.locator("[data-phone-shape=POLYGON]").is_visible()
+    page.set_viewport_size({"width": 1920, "height": 1080})
+    toggle.wait_for()
+    assert page.locator("#save-btn").count() == 1
+    toggle.click()
+    page.reload()
+    assert toggle.get_attribute("aria-expanded") == "false"
+    page.add_init_script("""
+        Object.defineProperty(window, 'localStorage', {
+            get() { throw new DOMException('Storage blocked', 'SecurityError') }
+        });
+    """)
+    page.reload()
+    toggle.click()
+    assert toggle.get_attribute("aria-expanded") == "false"
+
+
+def test_expanded_panels(workbenches, page):
+    """The same chart and gel move together. Pinning is transient and dragging never selects a lane."""
+    for url in workbenches:
+        comparison = url == workbenches[1]
+        page.set_viewport_size({"width": 1280, "height": 720})
+        assert page.goto(url).ok
+        page.locator(".dm-sample-card" if comparison else ".dm-lanes-row").nth(1).click()
+        page.locator(".dm-chromatogram-svg .tick text").first.wait_for()
+        original = page.locator(".dm-main .dm-panel").evaluate_all("els => els.map(e=>e.id)")
+        expand = page.locator("#gel-overview-panel .dm-panel-expand-btn")
+        expand.click()
+        view = page.locator("#panel-magnify-overlay")
+        lane = view.locator("[data-focus=lane]")
+        assert lane.input_value() == "1"
+        view.locator("[data-focus=pair]").select_option("chromatogram-panel")
+        assert view.locator(".dm-panel-header").count() == 2
+        if comparison:
+            strips = view.locator(".ga-lst-card")
+            strips.nth(4).click()
+            assert lane.input_value() == "4"
+            assert strips.nth(4).evaluate("el => el.classList.contains('is-selected')")
+            lane.select_option("1")
+            view.locator("[data-focus=pin]").click()
+            assert view.locator(".profile-line.dm-pinned-trace").count() == 1
+            view.locator("[data-lanes-view=crops]").click()
+        view.locator("[data-focus=next]").click()
+        assert lane.input_value() == "2"
+        canvas = view.locator(".dm-magnified-gel-canvas" if comparison else ".dm-gel-canvas").first
+        canvas.wait_for()
+        view.locator('[data-zoom="in"]').click()
+        assert view.locator("output").first.inner_text() == "150%"
+        box = canvas.bounding_box()
+        x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+        page.mouse.move(x, y)
+        page.mouse.down()
+        page.mouse.move(x + 75, y + 30, steps=6)
+        page.mouse.up()
+        assert lane.input_value() == "2"
+        # On this square grid the fifth lane is just to the right of the
+        # centre. Its hit area must have followed the 75px drag in both views.
+        page.mouse.click(x + 115, y + 30)
+        assert lane.input_value() == "4"
+        view.locator("[data-zoom=fit]").click()
+        assert view.locator("output").first.inner_text() == "100%"
+        for w, h in ((1280, 720), (3840, 2160), (390, 844)):
+            page.set_viewport_size({"width": w, "height": h})
+            assert view.evaluate("""el => {
+                const b = el.querySelector('#magnify-content').getBoundingClientRect();
+                const close = el.querySelector('#magnify-close').getBoundingClientRect();
+                return b.width > innerWidth * .95 && el.scrollWidth <= innerWidth &&
+                    close.x >= 0 && close.right <= innerWidth && close.bottom <= innerHeight;
+            }""")
+        page.set_viewport_size({"width": 1280, "height": 720})
+        view.locator("[data-focus=pair]").select_option("results-panel" if comparison else "results-table-panel")
+        view.locator(".sample-col" if comparison else ".dm-lanes-row").first.wait_for()
+        page.keyboard.press("Escape")
+        view.wait_for(state="hidden")
+        assert page.locator(".dm-main .dm-panel").evaluate_all("els => els.map(e=>e.id)") == original
+        assert expand.evaluate("e => document.activeElement === e")
+        assert not page.locator(".dm-pinned-trace").count()

@@ -47,16 +47,20 @@
     <header class="ga-wb-bar gv-wb-bar">
         {% include 'gel_analyzer/workbench/_identity.html' with active='annotate' more_menu='gel_analyzer/analyses/includes/_annotate_more_menu.html' %}
 
-        {# One row of named groups: Navigate · Zoom · Crop · Detect · Draw · MW · Panels · Delete · Remove all (the #}
-        {# visible names are the mockup's). It wraps on a narrow window rather than scroll: a scrolling row would clip #}
-        {# the tooltips and the lane-shape menu that open below it. Save and its unsaved count close the row. #}
-        <div class="gv-toolbar" role="toolbar" aria-label="Annotation tools">
+        {# On desktop the controls move beside the gel. Mobile retains the bottom bar. #}
+        <div class="gv-toolbar" role="toolbar" aria-label="Annotation tools" id="gv-annotation-tools">
+            <button type="button" class="gv-toolbar-btn" id="gv-tool-labels" aria-controls="gv-annotation-tools" aria-label="Show tool labels">
+                <i class="bi bi-chevron-bar-right" aria-hidden="true"></i>
+                <span class="gv-tool-caption">Hide labels</span>
+            </button>
             <div class="gv-toolbar-group" role="group" aria-label="Navigate" data-tour="wb-navigate">
                 <button class="gv-toolbar-btn active" data-tool="select" data-tooltip="Select (V)" aria-label="Select (V)">
                     <i class="bi bi-cursor"></i>
+                    <span class="gv-tool-caption" aria-hidden="true">Select</span>
                 </button>
                 <button class="gv-toolbar-btn" data-tool="pan" data-tooltip="Pan (H)" aria-label="Pan (H)">
                     <i class="bi bi-hand-index"></i>
+                    <span class="gv-tool-caption" aria-hidden="true">Pan</span>
                 </button>
             </div>
 
@@ -81,6 +85,7 @@
                         data-requires="editable"
                         {% if not analysis.is_editable %}disabled{% endif %}>
                     <i class="bi bi-crop"></i>
+                    <span class="gv-tool-caption" aria-hidden="true">Crop</span>
                 </button>
             </div>
 
@@ -88,6 +93,7 @@
                 <span class="gv-toolbar-label gv-toolbar-label--detect" aria-hidden="true">Detect</span>
                 <button class="gv-toolbar-btn gv-toolbar-btn-magic" id="btn-auto-detect" data-tooltip="Auto-Detect Lanes" aria-label="Auto-Detect Lanes" data-requires="editable" data-tour="wb-detect-lanes" {% if not analysis.is_editable %}disabled{% endif %}>
                     <i class="bi bi-magic"></i>
+                    <span class="gv-tool-caption" aria-hidden="true">Detect lanes</span>
                 </button>
                 {% comment %}
                 UNPLUGGED 2026-04-20: Profile Detection (d1/d2) and CV2 Vision Detection left the
@@ -121,9 +127,11 @@
                         data-disabled-tooltip="Create lanes first"
                         {% if not analysis.is_editable %}disabled{% endif %}>
                     <i class="bi bi-bullseye"></i>
+                    <span class="gv-tool-caption" aria-hidden="true">Detect bands</span>
                 </button>
                 <button class="gv-toolbar-btn" id="normalize-lanes-btn" data-tooltip="Normalize Lane Heights" aria-label="Normalize Lane Heights" data-requires="lanes" data-disabled-tooltip="Create lanes first" {% if not analysis.is_editable %}disabled{% endif %}>
                     <i class="bi bi-distribute-vertical"></i>
+                    <span class="gv-tool-caption" aria-hidden="true">Match heights</span>
                 </button>
             </div>
 
@@ -133,6 +141,7 @@
                 <div class="gv-tool-dropdown" {% if not analysis.is_editable %}data-disabled="true"{% endif %}>
                     <button class="gv-toolbar-btn gv-dropdown-trigger" data-tool="lane" data-tooltip="Draw Lane (L)" aria-label="Draw Lane (L)" {% if not analysis.is_editable %}disabled{% endif %}>
                         <i class="bi bi-layout-three-columns" id="lane-tool-icon"></i>
+                        <span class="gv-tool-caption" aria-hidden="true">Draw lane</span>
                         <i class="bi bi-caret-down-fill gv-dropdown-arrow"></i>
                     </button>
                     <div class="gv-dropdown-menu" id="lane-shape-menu">
@@ -159,9 +168,11 @@
                 <button type="button" class="gv-toolbar-btn gv-phone-only" data-phone-shape="POLYGON" title="Polygon lane" aria-label="Polygon lane" {% if not analysis.is_editable %}disabled{% endif %}><i class="bi bi-hexagon" aria-hidden="true"></i></button>
                 <button class="gv-toolbar-btn" data-tool="band" data-tooltip="Draw Band (B)" aria-label="Draw Band (B)" data-requires="lanes" data-disabled-tooltip="Create lanes first" {% if not analysis.is_editable %}disabled{% endif %}>
                     <i class="bi bi-grip-horizontal"></i>
+                    <span class="gv-tool-caption" aria-hidden="true">Draw band</span>
                 </button>
                 <button class="gv-toolbar-btn" data-tool="split" data-tooltip="Split Band (S)" aria-label="Split Band (S)" data-requires="band-selected" data-disabled-tooltip="Select a band first" {% if not analysis.is_editable %}disabled{% endif %}>
                     <i class="bi bi-scissors"></i>
+                    <span class="gv-tool-caption" aria-hidden="true">Split band</span>
                 </button>
             </div>
 
@@ -169,9 +180,11 @@
                 <span class="gv-toolbar-label gv-toolbar-label--mw" aria-hidden="true">MW</span>
                 <button class="gv-toolbar-btn gv-toolbar-btn-calibration" id="toggle-calibration" data-tooltip="MW Calibration (C)" aria-label="MW Calibration (C)" data-requires="ladder-with-bands" data-disabled-tooltip="Add ladder lanes with bands" {% if not analysis.is_editable %}disabled{% endif %}>
                     <i class="bi bi-rulers"></i>
+                    <span class="gv-tool-caption" aria-hidden="true">Calibrate</span>
                 </button>
                 <button class="gv-toolbar-btn gv-toolbar-btn-mw-lines" id="toggle-mw-lines" data-tooltip="Toggle MW Lines (M)" aria-label="Toggle MW Lines (M)" data-requires="calibrated" data-disabled-tooltip="Run calibration first">
                     <i class="bi bi-activity"></i>
+                    <span class="gv-tool-caption" aria-hidden="true">MW lines</span>
                 </button>
             </div>
 
@@ -179,30 +192,37 @@
                 <span class="gv-toolbar-label" aria-hidden="true">Panels</span>
                 <button class="gv-toolbar-btn" id="toggle-table" data-tooltip="Lane Editor (T)" aria-label="Lane Editor (T)">
                     <i class="bi bi-table"></i>
+                    <span class="gv-tool-caption" aria-hidden="true">Lane editor</span>
                 </button>
                 <button class="gv-toolbar-btn" id="toggle-band-table" data-tooltip="Band Editor (E)" aria-label="Band Editor (E)" data-requires="lane-selected" data-disabled-tooltip="Select a lane first">
                     <i class="bi bi-list-ul"></i>
+                    <span class="gv-tool-caption" aria-hidden="true">Band editor</span>
                 </button>
                 <button class="gv-toolbar-btn" id="adjust-image" data-tooltip="Adjust Image (A)" aria-label="Adjust Image (A)">
                     <i class="bi bi-sliders2"></i>
+                    <span class="gv-tool-caption" aria-hidden="true">Adjust image</span>
                 </button>
                 <button class="gv-toolbar-btn" id="toggle-electropherogram" data-tooltip="Electropherogram (G)" aria-label="Electropherogram (G)" data-requires="lanes" data-disabled-tooltip="Create lanes first">
                     <i class="bi bi-graph-up"></i>
+                    <span class="gv-tool-caption" aria-hidden="true">Profile</span>
                 </button>
             </div>
 
             <div class="gv-toolbar-group" role="group" aria-label="Delete">
                 <button class="gv-toolbar-btn" id="delete-selected" data-tooltip="Delete Selected (Del)" aria-label="Delete Selected (Del)" data-requires="selection" data-disabled-tooltip="Select an annotation" {% if not analysis.is_editable %}disabled{% endif %}>
                     <i class="bi bi-trash"></i>
+                    <span class="gv-tool-caption" aria-hidden="true">Delete selected</span>
                 </button>
             </div>
 
             <div class="gv-toolbar-group gv-toolbar-group-danger" role="group" aria-label="Remove all">
                 <button class="gv-toolbar-btn gv-toolbar-btn-danger" id="remove-all-bands" data-tooltip="Remove All Bands" aria-label="Remove All Bands" data-requires="bands" data-disabled-tooltip="No bands to remove" {% if not analysis.is_editable %}disabled{% endif %}>
                     <i class="bi bi-x-circle"></i>
+                    <span class="gv-tool-caption" aria-hidden="true">Clear bands</span>
                 </button>
                 <button class="gv-toolbar-btn gv-toolbar-btn-danger" id="remove-all-lanes" data-tooltip="Remove All Lanes" aria-label="Remove All Lanes" data-requires="lanes" data-disabled-tooltip="No lanes to remove" {% if not analysis.is_editable %}disabled{% endif %}>
                     <i class="bi bi-trash3"></i>
+                    <span class="gv-tool-caption" aria-hidden="true">Clear lanes</span>
                 </button>
             </div>
 
@@ -268,7 +288,8 @@
 
             <!-- Keyboard Shortcuts Hint -->
             {# One span per shortcut: the hint wraps between shortcuts, never inside one #}
-            <div class="gv-shortcuts-hint">
+            <details class="gv-shortcuts-hint">
+                <summary><i class="bi bi-keyboard" aria-hidden="true"></i> Shortcuts</summary>
                 <span><kbd>V</kbd> Select</span>
                 <span><kbd>H</kbd> Pan</span>
                 <span><kbd>L</kbd> Lane</span>
@@ -288,7 +309,7 @@
                 <span><kbd>+</kbd><kbd>-</kbd><kbd>0</kbd> Zoom</span>
                 <span><kbd>Ctrl+S</kbd> Save</span>
                 <span><kbd>Esc</kbd> Close</span>
-            </div>
+            </details>
 
             <!-- Data Table Panel (Lane Editor - inside viewer-wrapper for proper positioning) -->
             <div class="gv-table-panel" id="table-panel">
@@ -733,6 +754,7 @@
 
 <!-- Main Orchestrator (must be last) -->
 <script src="{% static 'gel_analyzer/js/gel-viewer/gel-viewer.js' %}"></script>
+<script src="{% static 'gel_analyzer/js/gel-viewer/tool-rail.js' %}"></script>
 
 <script>
 (function() {
@@ -926,31 +948,13 @@
             });
         }
 
-        // Narrow window (<= 768 px): the toolbar scrolls sideways, which clips its CSS tooltips; its buttons carry
-        // their name (or why they are greyed) as a native title there, kept in step with the editor's rewrites.
-        var narrow = window.matchMedia ? window.matchMedia('(max-width: 768px)') : null;
-        var toolbarTips = document.querySelectorAll('.gv-toolbar [data-tooltip]');
-        var mirrorTips = function() {
-            toolbarTips.forEach(function(button) {
-                if (narrow && narrow.matches) {
-                    button.title = button.getAttribute('data-tooltip');
-                    button.dataset.gvMirroredTitle = '1';
-                } else if (button.dataset.gvMirroredTitle) {
-                    button.removeAttribute('title');
-                    delete button.dataset.gvMirroredTitle;
-                }
-            });
-        };
-        if (narrow && toolbarTips.length) {
-            mirrorTips();
-            if (narrow.addEventListener) narrow.addEventListener('change', mirrorTips);
-            if (window.MutationObserver) {
-                var tipWatch = new MutationObserver(mirrorTips);
-                toolbarTips.forEach(function(button) {
-                    tipWatch.observe(button, { attributes: true, attributeFilter: ['data-tooltip'] });
-                });
-            }
-        }
+        // A scrolling toolbar clips CSS tooltips. Mirror disabled reasons as
+        // native titles on both the vertical and bottom bars.
+        document.querySelectorAll('#gv-annotation-tools [data-tooltip]').forEach(button => {
+            const update = () => { button.title = button.dataset.tooltip; };
+            update();
+            new MutationObserver(update).observe(button, { attributes: true, attributeFilter: ['data-tooltip'] });
+        });
 
         // Phone: the header's "..." menu (analysis, densitometry), a GelViewer layer (Esc closes it alone).
         var more = document.getElementById('gv-more');

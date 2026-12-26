@@ -23,98 +23,6 @@
     }
 
     /**
-     * PanelMagnifier Class
-     *
-     * Handles expanding panels to fullscreen modal view.
-     * Moves panel content to modal (preserving event handlers) and back on close.
-     */
-    class PanelMagnifier {
-        constructor() {
-            this.activePanel = null;
-            this.activePanelContent = null;
-            this.modalOverlay = null;
-            this.modalTitle = null;
-            this.modalContent = null;
-
-            this._initElements();
-            this._setupEventHandlers();
-        }
-
-        _initElements() {
-            this.modalOverlay = document.getElementById('panel-magnify-overlay');
-            this.modalTitle = document.getElementById('magnify-title');
-            this.modalContent = document.getElementById('magnify-content');
-            this.closeBtn = document.getElementById('magnify-close');
-        }
-
-        _setupEventHandlers() {
-            if (this.closeBtn) {
-                this.closeBtn.addEventListener('click', () => this.collapse());
-            }
-            if (this.modalOverlay) {
-                this.modalOverlay.addEventListener('click', (e) => {
-                    if (e.target === this.modalOverlay) {
-                        this.collapse();
-                    }
-                });
-            }
-            document.addEventListener('keydown', (e) => {
-                if (e.key === 'Escape' && this.activePanel) {
-                    this.collapse();
-                }
-            });
-        }
-
-        expand(panelElement) {
-            if (!panelElement || !this.modalOverlay || !this.modalContent) {
-                console.warn('[PanelMagnifier] Missing panel or modal elements');
-                return;
-            }
-            if (this.activePanel) {
-                this.collapse();
-            }
-            const content = panelElement.querySelector('.dm-panel-content');
-            const titleEl = panelElement.querySelector('.dm-panel-title');
-            const title = titleEl?.textContent?.trim() || 'Panel View';
-            if (!content) {
-                console.warn('[PanelMagnifier] Panel has no .dm-panel-content');
-                return;
-            }
-            this.activePanel = panelElement;
-            this.activePanelContent = content;
-            if (this.modalTitle) {
-                this.modalTitle.textContent = title;
-            }
-            this.modalContent.appendChild(content);
-            panelElement.classList.add('dm-panel-expanded');
-            this.modalOverlay.classList.add('active');
-            setTimeout(() => {
-                window.dispatchEvent(new Event('resize'));
-            }, 50);
-        }
-
-        collapse() {
-            if (!this.activePanel || !this.activePanelContent) {
-                return;
-            }
-            this.activePanel.appendChild(this.activePanelContent);
-            this.activePanel.classList.remove('dm-panel-expanded');
-            if (this.modalOverlay) {
-                this.modalOverlay.classList.remove('active');
-            }
-            this.activePanel = null;
-            this.activePanelContent = null;
-            setTimeout(() => {
-                window.dispatchEvent(new Event('resize'));
-            }, 50);
-        }
-
-        isExpanded() {
-            return this.activePanel !== null;
-        }
-    }
-
-    /**
      * DensitometryApp Class
      * Main entry point for the densitometry module.
      */
@@ -325,7 +233,9 @@
          * Initialize panel magnifier for fullscreen expansion.
          */
         _initMagnifier() {
-            this.magnifier = new PanelMagnifier();
+            this.magnifier = new global.GelAnalyzer.Workbench.PanelFocus({ getState: () => this.state });
+            this.eventBus.on(Events.LANE_SELECTED, () => this.magnifier.sync());
+            this.eventBus.on(Events.BAND_SELECTED, () => this.magnifier.sync());
 
             // Wire up expand buttons for all panels
             document.querySelectorAll('.dm-panel-expand-btn').forEach(btn => {

@@ -105,8 +105,7 @@
 
         /**
          * Detect if the panel is currently in magnified (fullscreen) mode.
-         * The PanelMagnifier (page chrome, OUTSIDE the mounted component) moves
-         * .dm-panel-content into #magnify-content. When the component is mounted
+         * The standalone focus view moves the panel into #magnify-content. When the component is mounted
          * standalone with no magnifier present, this safely returns false.
          */
         _isMagnified() {
@@ -681,6 +680,7 @@
             // Draw at native image resolution; CSS max-width/max-height handles display sizing
             canvas.width = img.width;
             canvas.height = img.height;
+            canvas.style.setProperty('--gel-ratio', img.width / img.height);
             const scale = 1;
 
             const ctx = canvas.getContext('2d');

@@ -71,7 +71,7 @@
                 if (menu.panel?.id !== 'band-zoom-panel') jump('Find in digital gel', 'columns-gap', '.dm-lane-column');
             }
         }
-        if (menu.panel?.id === 'gel-overview-panel' && !menu.expanded) {
+        if (menu.panel?.id === 'gel-overview-panel') {
             for (const [view, label] of [['side', 'Side by side'], ['crops', 'Lane crops']]) {
                 const button = find('[data-lanes-view="' + view + '"]');
                 if (enabled(button) && !button.classList.contains('active')) {
@@ -83,7 +83,7 @@
 
     function actions(app, comparison, target, pointer) {
         const expanded = !!target.closest('#magnify-content');
-        const panel = expanded ? find('.dm-panel-expanded') : target.closest('.dm-panel');
+        const panel = target.closest('.dm-panel');
         if (!panel && !target.closest('.dm-sample-card, #dm-lane-picker [data-lane-id]')) return;
         const items = [];
         const menu = {
@@ -115,7 +115,6 @@
     }
 
     WB.wireContextMenu = function (app, { comparison = false } = {}) {
-        // Comparison moves the expanded panel outside the application root.
         const popup = document.createElement('div');
         popup.className = 'ga-wb-context';
         popup.setAttribute('role', 'menu');
@@ -131,7 +130,7 @@
         function open(event, keyboard) {
             const target = event.target;
             if (event.defaultPrevented || !target.closest('.dm-app, #magnify-content') ||
-                target.closest('input, textarea, select, a, [contenteditable], [role="dialog"], .dm-modal-overlay') ||
+                target.closest('input, textarea, select, a, [contenteditable], [role="dialog"]:not(#panel-magnify-overlay), .dm-modal-overlay') ||
                 (!keyboard && !global.getSelection().isCollapsed)) return;
             const menu = actions(app, comparison, target, keyboard ? null : event);
             if (!menu) return;
@@ -198,7 +197,7 @@
             const rect = anchor.getBoundingClientRect();
             if (!anchor.isConnected || rect.x !== origin.x || rect.y !== origin.y) close();
         }, true);
-        global.addEventListener('resize', () => close());
+        global.addEventListener('resize', event => { if (event.isTrusted) close(); });
         global.addEventListener('blur', () => close());
     };
 })(window);

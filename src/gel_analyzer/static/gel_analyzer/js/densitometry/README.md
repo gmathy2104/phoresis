@@ -486,19 +486,15 @@ The "Annotate" button uses `.dm-btn-outline` style (transparent background, bord
 
 ## Panel Magnification
 
-Each panel has an expand button (⛶) in its header that opens a fullscreen magnification modal. The modal re-renders the panel content at full viewport dimensions for detailed inspection.
+The expand button calls `PanelFocus.expand(panel)` in `js/shared/panel-focus.js`. Densitometry
+and comparison share the dialog in `workbench/_panel_focus.html` inside `.dm-app`. It moves the
+live panel, including its header and controls, and leaves a marker in the original layout.
+**Alongside** adds a second panel. The lane selector follows the active selection in either
+panel. Escape or Restore returns the panels to their markers and focuses the expand button.
 
-```javascript
-// Triggered via panel header button
-app._openMagnifyModal('chromatogram');  // or 'gelOverview', 'bandZoom', 'measurements'
-```
-
-The modal supports:
-- Full viewport rendering with proper D3.js chart re-sizing
-- Escape key and close button to dismiss
-- Smooth fade-in/out transitions
-
-**Font consistency**: The magnify overlay (`.dm-magnify-overlay`) is positioned outside `.dm-app`, so it has an explicit `font-family: 'Roboto'` declaration to ensure consistent typography in fullscreen mode.
+In the expanded gel, **Fit** restores the whole image. Zoom and drag update the display
+transform. Hit testing uses that same transform. The view resets when the gel panel returns
+to the main layout. In comparison, **Pin trace** temporarily highlights a visible profile.
 
 ## Shared Utilities
 

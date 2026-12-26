@@ -210,16 +210,26 @@
             const host = document.createElement('div');
             host.className = 'ga-cmp-strips';
             panel.appendChild(host);
+            host.addEventListener('click', event => {
+                if (event.target.closest('a, button')) return;
+                const target = event.target.closest('[data-key]');
+                if (!target || !current) return;
+                const state = current.getState();
+                const lane = state.getSamples().find(s => String(s.sampleId) === target.dataset.key);
+                if (lane) state.selectSample(lane.sampleId);
+            });
             const kind = activeKey ? kindByKey(activeKey) : null;
             strips = LaneStrips.mount(host, { fitPanel: true, strips: stripsOf(current.getState(), kind), kind: kind ? kind.label : '' });
 
+            const markSelection = () => strips.select(current.getState().selectedSampleId);
+            current.on(Events.SAMPLE_SELECTED, markSelection);
+            markSelection();
             const cropControls = actions.querySelectorAll('[data-ga-control]');
             const apply = () => {
                 const side = lanesView === 'side';
                 host.hidden = !side;
                 content.style.display = side ? 'none' : '';
-                // The panel magnifier takes the panel's .dm-panel-content: the view shown. (GelOverview keeps
-                // the element it found at init, so moving the class does not lose it.)
+                // Only the visible view fills the panel. GelOverview keeps its original element.
                 content.classList.toggle('dm-panel-content', !side);
                 host.classList.toggle('dm-panel-content', side);
                 cropControls.forEach((el) => { el.style.display = side ? 'none' : ''; });

@@ -93,59 +93,15 @@
         };
 
         // =====================================================================
-        // Panel Magnifier — expand a generated .dm-panel to fullscreen overlay
-        // The component generates panels as [data-ga-panel] / .dm-panel inside
-        // the mount root; expand buttons in those generated headers carry
-        // data-panel-expand (none today) — fall back to per-panel expand chrome
-        // discovered inside the root.
-        // =====================================================================
-        const magnifier = {
-            overlay: document.getElementById('panel-magnify-overlay'),
-            title: document.getElementById('magnify-title'),
-            content: document.getElementById('magnify-content'),
-            closeBtn: document.getElementById('magnify-close'),
-            activePanel: null,
-            activeContent: null,
-
-            expand(panelEl) {
-                if (!panelEl || !this.overlay || !this.content) return;
-                if (this.activePanel) this.collapse();
-
-                const content = panelEl.querySelector('.dm-panel-content');
-                const titleEl = panelEl.querySelector('.dm-panel-title');
-                if (!content) return;
-
-                this.activePanel = panelEl;
-                this.activeContent = content;
-                if (this.title) this.title.textContent = (titleEl?.textContent || 'Panel View').trim();
-
-                this.content.appendChild(content);
-                panelEl.classList.add('dm-panel-expanded');
-                this.overlay.classList.add('active');
-                setTimeout(() => global.dispatchEvent(new Event('resize')), 50);
-            },
-
-            collapse() {
-                if (!this.activePanel || !this.activeContent) return;
-                this.activePanel.appendChild(this.activeContent);
-                this.activePanel.classList.remove('dm-panel-expanded');
-                if (this.overlay) this.overlay.classList.remove('active');
-                this.activePanel = null;
-                this.activeContent = null;
-                setTimeout(() => global.dispatchEvent(new Event('resize')), 50);
-            },
-        };
-        if (magnifier.closeBtn) magnifier.closeBtn.addEventListener('click', () => magnifier.collapse());
-        if (magnifier.overlay) {
-            magnifier.overlay.addEventListener('click', (e) => {
-                if (e.target === magnifier.overlay) magnifier.collapse();
-            });
-        }
-        document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape' && magnifier.activePanel) magnifier.collapse();
-        });
-        // Wire expand buttons that the consumer template renders against generated
-        // panels (delegated so it works even if panels re-render their headers).
+        // A kind switch replaces all panels and the state behind the handle.
+        const magnifier = new global.GelAnalyzer.Workbench.PanelFocus({ getState, comparison: true });
+        handle.on(ComparisonEvents.SAMPLE_SELECTED, () => magnifier.sync());
+        handle.on(ComparisonEvents.TRACE_VISIBILITY_CHANGED, () => magnifier.sync());
+        handle.on(ComparisonEvents.PROFILE_LOADED, () => magnifier.sync());
+        const refreshChoices = () => { if (magnifier.activePanel) magnifier.populate(); };
+        handle.on(ComparisonEvents.SAMPLE_ADDED, refreshChoices);
+        handle.on(ComparisonEvents.SAMPLE_REMOVED, refreshChoices);
+        handle.on(ComparisonEvents.SAMPLE_ORDER_CHANGED, refreshChoices);
         const attachExpand = (vizRoot) => {
             if (!vizRoot) return;
             vizRoot.addEventListener('click', (e) => {
@@ -196,6 +152,7 @@
                 if (chromPane) chromPane.style.display = profiles ? '' : 'none';
                 if (poiPane) poiPane.style.display = profiles ? 'none' : '';
                 if (epheroControls) epheroControls.style.display = profiles ? '' : 'none';
+                magnifier.sync();
                 setTimeout(() => global.dispatchEvent(new Event('resize')), 50);
             };
 

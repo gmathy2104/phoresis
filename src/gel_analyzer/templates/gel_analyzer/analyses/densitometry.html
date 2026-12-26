@@ -699,20 +699,7 @@ Note: MW Reference bands are excluded from purity calculations.</pre>
         </div>
     </main>
 
-    <!-- Panel Magnify Overlay -->
-    <div class="dm-magnify-overlay" id="panel-magnify-overlay">
-        <div class="dm-magnify-modal">
-            <div class="dm-magnify-header">
-                <span class="dm-magnify-title" id="magnify-title">Panel View</span>
-                <button class="dm-magnify-close" id="magnify-close" title="Close (ESC)">
-                    <i class="bi bi-x-lg"></i>
-                </button>
-            </div>
-            <div class="dm-magnify-content" id="magnify-content">
-                <!-- Panel content moves here when expanded -->
-            </div>
-        </div>
-    </div>
+    {% include 'gel_analyzer/workbench/_panel_focus.html' %}
 
     <!-- Image Adjustments Panel (Floating) -->
     <div id="adjustments-panel" class="dm-adjustments-panel" style="display: none;">
@@ -776,6 +763,7 @@ Note: MW Reference bands are excluded from purity calculations.</pre>
 <script src="{% static 'gel_analyzer/js/shared/lane-geometry.js' %}"></script>
 <script src="{% static 'gel_analyzer/js/shared/workbench-summary.js' %}"></script>
 <script src="{% static 'gel_analyzer/js/shared/workbench-menu.js' %}"></script>
+<script src="{% static 'gel_analyzer/js/shared/panel-focus.js' %}"></script>
 
 <!-- Densitometry Module Scripts -->
 <script src="{% static 'gel_analyzer/js/densitometry/densitometry-event-bus.js' %}"></script>
