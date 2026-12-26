@@ -14,6 +14,9 @@ can all have different revisions. Check the one you intend to change.
 | Windows site | `.\scripts\phoresis.ps1 images` shows the running image IDs. Inspect the variant and any explicit image pin in the local configuration. |
 | Release | Check the [release notes](../CHANGELOG.md), GitHub tag, [workflow runs](https://github.com/gmathy2104/phoresis/actions/workflows/release.yml) and registry tag. |
 
+Upgrading from 1.5.0? Check the [1.6.0 compatibility notes](releases/1.6.0.md#upgrade-notes)
+before updating, especially if another application uses the old editor API.
+
 ## Update the Mac
 
 Wait for ongoing jobs to finish and check the last successful backup. Run from the
@@ -145,8 +148,13 @@ Keep secrets, cookies, filenames and personal information out of public reports.
 ## Publishing a release
 
 The [release workflow](../.github/workflows/release.yml) runs release-please on
-pushes to `main`. Its release PR updates the changelog and version. Check the tag and
-release after merging that PR. The image job runs on a version tag push or manual
+pushes to `main`. Its release PR updates the changelog and version. Before merging,
+compare the notes with changes since the previous tag. Run `uv lock --check` in
+the release checkout. If the project version differs, run `uv lock`, review the
+diff and include the corrected lockfile in the release PR. Both the Mac installer
+and the container build use `uv sync --frozen`.
+
+Check the tag and release after merging that PR. The image job runs on a version tag push or manual
 dispatch. Check it actually ran. For a manual rebuild select the matching tag as
 the workflow reference as well as specifying the version input. The workflow
 checks out the selected reference and uses the input for the image name.

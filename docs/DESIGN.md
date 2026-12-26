@@ -97,6 +97,9 @@ and fill its `content` block. Standalone tools use `gel_analyzer/_ga_base_minima
 
 ### Annotation tools
 
+See the [1.6.0 illustrated guide](releases/1.6.0.md#where-to-find-the-changes)
+for the toolbar, paired panels and pinned traces.
+
 - Above 768px the annotation tools sit on the left. Zoom and Save move into the
   header. The chevron switches between icons and labelled tools. Labels start
   visible at 1500 × 840 and above unless the user has chosen a preference.
@@ -199,7 +202,11 @@ filters, theme selection with storage blocked, keyboard navigation, sidebar pinn
 and text contrast for two button variants and seven badge variants.
 Append `-k workbench` to check the four panels, axis labels, legends and dialogs with
 synthetic data and long names. These checks cover compact windows, laptops, ultrawide
-displays and 4K.
+displays and 4K. To exercise the annotation rail, context menus and paired panels
+together, append `-k "tool_rail or context or expanded_panels"`. These tests check
+tool selection through a resize, Escape handling, trace pinning, lane selection
+after zooming and dragging, and restoration of the original layout.
+
 The SAM 2.1 test runs both ONNX graphs on a synthetic rectangle, cancels a preview,
 then applies a second preview and checks the saved outline after reloading.
 The lane tests compare automatic selection with forced CPU on a synthetic grid.
