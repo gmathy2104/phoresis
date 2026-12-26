@@ -275,12 +275,15 @@
 
         _renderSingleLaneColumn(sampleData, mwRange, index) {
             const { sampleId, label, bands, color } = sampleData;
+            const fullLabel = escapeHtml(label || 'Sample');
+            const shortLabel = sampleData.lane?.lane_number != null
+                ? 'L' + escapeHtml(String(sampleData.lane.lane_number)) : fullLabel;
             const isSelected = sampleId === this.state.selectedSampleId;
 
             if (!bands || bands.length === 0) {
                 return `
                     <div class="dm-lane-column ${isSelected ? 'selected' : ''}" data-sample-id="${sampleId}" style="border-top: 3px solid ${color};">
-                        <div class="dm-lane-header" data-sample-id="${sampleId}">${escapeHtml(label || 'Sample')}</div>
+                        <div class="dm-lane-header" data-sample-id="${sampleId}" title="${fullLabel}"><span class="dm-lane-short">${shortLabel}</span><span class="dm-lane-long">${fullLabel}</span></div>
                         <div class="dm-lane-body">
                             <div class="dm-lane-empty">No bands</div>
                         </div>
@@ -363,7 +366,7 @@
 
             return `
                 <div class="dm-lane-column ${isSelected ? 'selected' : ''}" data-sample-id="${sampleId}" style="border-top: 3px solid ${color};">
-                    <div class="dm-lane-header" data-sample-id="${sampleId}">${escapeHtml(label || 'Sample')}${uncalWarn}</div>
+                    <div class="dm-lane-header" data-sample-id="${sampleId}" title="${fullLabel}"><span class="dm-lane-short">${shortLabel}</span><span class="dm-lane-long">${fullLabel}</span>${uncalWarn}</div>
                     <div class="dm-lane-body${this.digitalLaneMode === 'pseudo-gel' ? ' dm-lane-body--pseudo' : ''}">
                         ${bandsHtml}
                     </div>

@@ -545,6 +545,7 @@
 
             // Update peaks with fixed Y scale
             this._updatePeakPositions(newXScale, yScale);
+            this._spacePeakLabels();
 
             // Update detected peaks with fixed Y scale
             this._updateDetectedPeakPositions(newXScale, yScale);
@@ -797,7 +798,7 @@
             } else {
                 this.xAxisGroup.call(d3.axisBottom(this.xScale).ticks(this._horizontalTicks()));
             }
-            const verticalTicks = Math.max(2, Math.min(10, Math.floor(this.height / 26)));
+            const verticalTicks = Math.max(2, Math.min(18, Math.floor(this.height / 26)));
             this.yAxisGroup.call(d3.axisLeft(this.yScale).ticks(verticalTicks));
 
             // Update axis label
@@ -1008,6 +1009,11 @@
                     }
                 }
             });
+            this._spacePeakLabels();
+        }
+
+        _spacePeakLabels() {
+            ChartUtils?.spacePeakLabels(this.peakGroup, this.width, this.height, 'bandId', this.state.selectedBandId);
         }
 
         /**
@@ -1113,7 +1119,7 @@
         }
 
         _horizontalTicks() {
-            return Math.max(2, Math.min(10, Math.floor(this.width / 52)));
+            return Math.max(2, Math.min(20, Math.floor(this.width / 52)));
         }
 
         _showLegend() {
@@ -1652,6 +1658,7 @@
          * Uses ChartUtils.highlightBand for shared highlight logic.
          */
         _highlightSelectedBand(bandId) {
+            this._spacePeakLabels();
             if (ChartUtils) {
                 ChartUtils.highlightBand(this.peakGroup, bandId, {
                     highlightArea: true,

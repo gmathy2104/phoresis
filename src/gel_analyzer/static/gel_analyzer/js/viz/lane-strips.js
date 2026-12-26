@@ -585,15 +585,18 @@
         c.removeEventListener('focusout', leave);
       });
 
-      // A width change redraws (a tile drawn while hidden draws when shown); a height change does not.
+      // Standalone comparison also resizes with the horizontal divider.
       var frame = 0;
-      this._observe(c, () => {
+      this._panel = this.options.fitPanel;
+      var resize = () => {
         if (frame) cancelAnimationFrame(frame);
         frame = requestAnimationFrame(() => {
           frame = 0;
-          if (c.clientWidth !== this._width) this.render();
+          if (c.clientWidth !== this._width || (this._panel && this._height !== this._panel.clientHeight)) this.render();
         });
-      });
+      };
+      this._observe(c, resize);
+      if (this._panel && c !== this._panel) this._observe(this._panel, resize);
       var themeTimer = 0;
       this._onWindow('dsh:themechange', () => {
         clearTimeout(themeTimer);
@@ -774,6 +777,7 @@
       var o = this.options;
       var strips = Array.isArray(o.strips) ? o.strips : [];
       this._width = width;
+      if (this._panel) this._height = this._panel.clientHeight;
       clear(this._drawDefs);
       clear(this._body);
       this._keys = new Set();
@@ -806,6 +810,9 @@
         var side = cals.length && uncals.length && width - groupW - BODY_GAP >= NARROW;
         var mainW = side ? width - groupW - BODY_GAP : width;
         var Hp = mainW >= NARROW ? 300 : 260;
+        // Reserve room for the calibration notice, card title and footer.
+        // On very short panels keep a minimum strip height and allow scrolling.
+        if (this._panel && !cals.length) Hp = Math.min(Hp, Math.max(92, this._height - 158));
         if (cals.length) this._drawMain(cals, mainW, Hp, notes);
         if (uncals.length) this._drawUncal(uncals, side ? groupW : width, Hp, !side && cals.length > 0, !cals.length, notes);
       }
@@ -833,7 +840,8 @@
       var handle = Viz.mount(containerEl, {
         panelDefs: [{ name: 'strips', PanelClass: LaneStripsPanel, containerClass: 'ga-lst' }],
         eventBus: cfg.eventBus,
-        options: { strips: cfg.strips || [], kind: cfg.kind || '', showProfiles: cfg.showProfiles !== false },
+        options: { strips: cfg.strips || [], kind: cfg.kind || '', showProfiles: cfg.showProfiles !== false,
+          fitPanel: cfg.fitPanel ? containerEl : null },
       });
       // Viz.mount attaches the root after the panels' init(): the width is only measurable now.
       handle.getPanel('strips').render();

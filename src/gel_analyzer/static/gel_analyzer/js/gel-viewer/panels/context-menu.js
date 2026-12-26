@@ -179,6 +179,11 @@
             );
             if (contentSection) {
                 contentSection.classList.add('visible');
+                for (const id of ['toggle-band-table', 'toggle-electropherogram', 'zoom-fit']) {
+                    const item = contentSection.querySelector('[data-action="' + id + '"]');
+                    const control = document.getElementById(id);
+                    if (item) item.disabled = !control || control.disabled || control.getAttribute('aria-disabled') === 'true';
+                }
             }
 
             // Toggle the conditional items BEFORE measuring: they change the
@@ -551,6 +556,12 @@
             const { type, id } = selection;
 
             switch (action) {
+                case 'toggle-band-table':
+                case 'toggle-electropherogram':
+                case 'zoom-fit':
+                    document.getElementById(action)?.click();
+                    break;
+
                 case 'edit-properties':
                     if (this.handlers.onEditProperties) {
                         this.handlers.onEditProperties(type, id);

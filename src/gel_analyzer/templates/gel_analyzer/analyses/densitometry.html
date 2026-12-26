@@ -775,6 +775,7 @@ Note: MW Reference bands are excluded from purity calculations.</pre>
 <script src="{% static 'gel_analyzer/js/shared/panel-splitter.js' %}"></script>
 <script src="{% static 'gel_analyzer/js/shared/lane-geometry.js' %}"></script>
 <script src="{% static 'gel_analyzer/js/shared/workbench-summary.js' %}"></script>
+<script src="{% static 'gel_analyzer/js/shared/workbench-menu.js' %}"></script>
 
 <!-- Densitometry Module Scripts -->
 <script src="{% static 'gel_analyzer/js/densitometry/densitometry-event-bus.js' %}"></script>
@@ -1411,6 +1412,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Make app globally accessible for debugging
     window.densitometryApp = app;
+    GelAnalyzer.Workbench.wireContextMenu(app);
 
     // ============================================
     // Generate Report (Modal)
