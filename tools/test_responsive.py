@@ -295,6 +295,13 @@ def test_lane_model_device(grid, page, cpu):
     if cpu or os.environ.get("PHORESIS_EXPECT_WEBGPU"):
         assert len(urls) == 1
         assert ("gel_analysis_webgpu" in urls[0]) is not cpu
+    for width in (1280, 900, 390, 320):
+        page.set_viewport_size({"width": width, "height": 740})
+        panel = page.locator("#review-panel")
+        assert panel.evaluate("el => el.scrollWidth <= el.clientWidth"), width
+        assert page.locator("#review-accept-selected").evaluate("""
+            el => el.getBoundingClientRect().right <= el.closest('#review-panel').getBoundingClientRect().right + 1
+        """), width
     page.locator("#review-reject-all").click()
 
 
