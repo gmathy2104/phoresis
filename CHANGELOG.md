@@ -9,6 +9,26 @@ For a human-readable explanation of each phase milestone, see `docs/specs/`.
 
 ---
 
+## [1.6.0](https://github.com/gmathy2104/phoresis/compare/v1.5.0...v1.6.0) (2026-12-26)
+
+
+### Features
+
+* **editor:** replace MobileSAM with on-demand Meta SAM 2.1 outlines in the browser ([c80ab59](https://github.com/gmathy2104/phoresis/commit/c80ab590187244762a23d4789a5093f422075af1))
+* **editor:** use WebGPU for lanes, bands and SAM 2.1 with automatic CPU retry ([fc770e5](https://github.com/gmathy2104/phoresis/commit/fc770e54f6ec23f1712468bdc129c4f4a05a4dbc))
+
+
+### Bug fixes
+
+* **editor:** keep lane review controls visible alongside the device and timer ([f6eb69c](https://github.com/gmathy2104/phoresis/commit/f6eb69c3eaef00e9290b8b78a1a9986e4f4c1cdd))
+* **editor:** show detected bands as outlines during preview ([4f04702](https://github.com/gmathy2104/phoresis/commit/4f0470289f594f0192416549817f7050fe754e03))
+* **ui:** improve responsive navigation, contrast and CSS loading ([3694181](https://github.com/gmathy2104/phoresis/commit/3694181f2ed1cffd42477c6b6acd77da7e55e175))
+
+
+### Documentation
+
+* explain browser models, Mac hosting and Windows deployment and recovery ([08e8772](https://github.com/gmathy2104/phoresis/commit/08e877255124d59b427c8a198a4013ec0dce64f3))
+
 ## [1.5.0](https://github.com/gmathy2104/phoresis/compare/v1.4.0...v1.5.0) (2026-12-22)
 
 
