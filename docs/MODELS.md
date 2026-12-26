@@ -29,9 +29,9 @@ flowchart LR
 
 | Editor action | Requested model files under `gel_analyzer/ml/` | Execution on the client |
 |---|---|---|
-| Detect lanes | `gel_analysis.onnx` (45 MB) | WebAssembly on the CPU |
-| Detect bands | `bands_2026-10-23.onnx` (56 MB) | WebGPU when the session can start, otherwise WebAssembly on the CPU |
-| Refine a saved band’s outline | `sam2/sam2.1_t_encoder.onnx` (134 MB) and `sam2/sam2.1_t_decoder.onnx` (25 MB) | WebAssembly on the CPU |
+| Detect lanes | `gel_analysis_webgpu.onnx` or `gel_analysis.onnx` (45 MB each) | WebGPU or CPU |
+| Detect bands | `bands_2026-10-23.onnx` (56 MB) | WebGPU or CPU |
+| Refine a saved band’s outline | `sam2/sam2.1_t_encoder.onnx` (134 MB) and `sam2/sam2.1_t_decoder.onnx` (25 MB) | WebGPU or CPU |
 
 Sizes are rounded uncompressed file sizes. The shared runtime also has a WASM binary
 of about 25 MB. Opening a page does not install software on the workstation. Each browser
@@ -45,6 +45,30 @@ The server supplies the band model URL, settings and expected SHA-256 through th
 file and receives proposed boxes for preview and saving. The worker also verifies the
 download when Web Crypto is available. The classical detection tools and queued work
 still use server code. These are separate from the three browser models.
+
+## Which processor ran the model?
+
+Read the device and elapsed time below the lane count, in the band preview total
+or next to the SAM outline instructions. The time covers the model run, including
+any retry. Initial downloads and session setup can add time. The first outline
+includes image encoding. Subsequent boxes reuse the image features.
+
+- **WebGPU** means the worker selected the browser's GPU execution provider.
+  ONNX Runtime can still run individual operations on the CPU.
+- **CPU** means WebAssembly. A browser without an available hardware adapter can
+  use all three tools. Check HTTPS, browser support and graphics acceleration
+  on the computer running the browser if this was unexpected.
+- **WebGPU + CPU** can appear if the SAM encoder ran on the GPU and the decoder
+  switched to the CPU. The next box reports just the decoder.
+
+Each [worker session](../src/gel_analyzer/static/gel_analyzer/js/gel-viewer/inference/onnx-session.js)
+tries the browser's high-performance adapter when available. The browser chooses
+the device. A failed GPU setup or run triggers one CPU attempt and keeps that
+worker on CPU. The lane worker downloads the original CPU graph if it switches.
+The band and SAM workers reuse their downloaded bytes. Reload the page to retry
+the GPU. To compare against CPU, set the site storage key `gelViewer.inferenceBackend`
+to `wasm` in browser developer tools and reload. Remove it and reload for automatic
+selection. The existing `gelViewer.bandModelBackend` key only affects bands.
 
 ## Review a proposed outline
 
@@ -66,17 +90,38 @@ use the normal per-band edit API. See [the editor guide](../src/gel_analyzer/sta
 | Observation | Check |
 |---|---|
 | First run takes longer | In browser developer tools open Network and filter by `onnx` or `wasm`. Check the Phoresis origin, transfer size and any failed requests. |
-| Band panel indicates processor | The WebGPU session was unavailable or failed to start. The CPU path is supported. Check the client browser and its graphics settings. |
+| CPU shown after a GPU run | Check the browser console for a device loss or failed WebGPU operation. Reload to try the GPU again. |
 | A model URL returns HTML, a few bytes or a 404 | Check sign-in, then check LFS files and collected static assets on the server. An HTML sign-in response cannot be loaded as a model. |
 | Preview runs out of memory | Close other large tabs, reload and retry. The in-memory tensors need space beyond the download size. Leave the original outline if preview fails. |
 | Old page after an update | Reload the editor. Verify that templates, static manifest and models come from the same build. Check the server logs if a save fails. |
 
-On the **server checkout**, run `git lfs ls-files -s`. Expect four ONNX files and the
+On the **server checkout**, run `git lfs ls-files -s`. Expect five ONNX files and the
 runtime WASM at megabyte sizes. On a new clone use `git lfs install --local` followed
 by `git lfs pull`. A Git LFS pointer is a small text file. The Mac and Windows installers
-check the five assets. Run the normal deployment procedure after recovering files.
+check the six assets. Run the normal deployment procedure after recovering files.
 For a prebuilt Windows CPU image, also verify the image being served. The container
 gets its files from that image, independently of the files in the host clone.
+
+## Lane model export
+
+Both graphs use the same trained weights. The CPU path keeps the original file.
+On the test Mac, running that original graph directly on WebGPU was slower and
+missed columns in a synthetic grid. The GPU export uses ONNX opset 19 and
+float32 arithmetic with compact float16 weights. The export validates the
+source SHA-256 and checks the converted graph. To reproduce it from the repo root
+with Git LFS files present, use a development checkout.
+
+```sh
+ml=src/gel_analyzer/static/gel_analyzer/ml
+uv run --no-project --python 3.12 --with onnx==1.24.0 python scripts/export_lanes.py \
+  "$ml/gel_analysis.onnx" "$ml/gel_analysis_webgpu.onnx"
+```
+
+On five synthetic grids in Chrome on an Apple M5 Pro, the GPU export and the
+original CPU graph agreed on the class of all 40 detections. Eight bounding boxes
+differed by up to two pixels at 640 × 640. Results can vary with hardware and
+thresholds. Review the overlay before accepting. These tests establish browser
+compatibility only. See [browser checks](DESIGN.md#11-browser-checks).
 
 ## SAM 2.1 provenance and export
 

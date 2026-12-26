@@ -1,22 +1,19 @@
 // Meta SAM 2.1 Hiera Tiny. See scripts/export_sam2.py for the fixed 1024 × 1024 contract.
 // One worker belongs to a single image. Only the decoder and features survive the first box.
-const base = new URL('../../vendor/onnxruntime/', self.location.href).href;
-importScripts(base + 'ort.min.js');
-ort.env.wasm.wasmPaths = base;
-ort.env.wasm.numThreads = 1;
-
 const size = 1024;
 let features, decoder;
 
-async function session(url) {
+async function session(url, backend) {
     const response = await fetch(url);
     if (!response.ok) throw new Error('Model unavailable. Check the connection and the server’s Git LFS files.');
     const bytes = await response.arrayBuffer();
     if (bytes.byteLength < 1024 * 1024) throw new Error('Incomplete model. Check Git LFS on the server.');
-    return ort.InferenceSession.create(bytes, { executionProviders: ['wasm'] });
+    return BrowserModel.load(() => bytes, backend, () => {
+        self.postMessage({ status: 'Retrying on CPU…' });
+    });
 }
 
-async function encode(urls, pixels) {
+async function encode(urls, pixels, backend) {
     const mean = [0.485, 0.456, 0.406];
     const std = [0.229, 0.224, 0.225];
     const area = size * size;
@@ -26,14 +23,15 @@ async function encode(urls, pixels) {
             rgb[c * area + i] = (pixels[4 * i + c] / 255 - mean[c]) / std[c];
         }
     }
-    const encoder = await session(urls.encoder);
+    const encoder = await session(urls.encoder, backend);
     try {
-        self.postMessage({ status: 'Preparing this image on your device…' });
+        self.postMessage({ status: `Preparing this image on ${encoder.backend === 'webgpu' ? 'WebGPU' : 'CPU'}…` });
+        const start = performance.now();
         features = await encoder.run({ image: new ort.Tensor('float32', rgb, [1, 3, size, size]) });
+        return { backend: encoder.backend, elapsed: performance.now() - start };
     } finally {
         await encoder.release();
     }
-    decoder = await session(urls.decoder);
 }
 
 // Trace the outside of the connected mask that meets the prompt nearest its centre.
@@ -86,13 +84,23 @@ function outline(mask, [left, top, right, bottom]) {
     return [];
 }
 
-self.onmessage = async ({ data: { urls, pixels, box } }) => {
+self.onmessage = async ({ data: { urls, pixels, box, backend } }) => {
     try {
-        if (!decoder) await encode(urls, pixels);
+        let encoded;
+        if (!decoder) {
+            encoded = await encode(urls, pixels, backend);
+            decoder = await session(urls.decoder, encoded.backend);
+        }
         self.postMessage({ status: 'Finding the outline…' });
         const prompt = new ort.Tensor('float32', Float32Array.from(box), [1, 2, 2]);
+        const start = performance.now();
         const { masks } = await decoder.run({ ...features, box: prompt });
-        self.postMessage({ polygon: outline(masks.data, box) });
+        const inferenceMs = (encoded?.elapsed || 0) + performance.now() - start;
+        self.postMessage({
+            polygon: outline(masks.data, box),
+            backend: encoded && encoded.backend !== decoder.backend ? 'mixed' : decoder.backend,
+            inferenceMs,
+        });
     } catch (error) {
         console.error('SAM 2.1', error);
         self.postMessage({ error: 'SAM 2.1 could not run. Check the model files and available memory. No change was made.' });

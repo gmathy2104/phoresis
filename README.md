@@ -14,7 +14,7 @@ Git LFS or NVIDIA card is required on the PC or Mac you use to connect.
 | On the server | In the browser on each computer |
 |---|---|
 | Django checks access, stores uploads and edits, serves model files, builds reports and queues background work. | The editor downloads ONNX models as needed and runs them locally. |
-| PostgreSQL holds accounts, analyses and annotations. Media storage holds the files. | The lane model uses the CPU. The band model tries WebGPU and falls back to the CPU. SAM 2.1 proposes an outline on request. |
+| PostgreSQL holds accounts, analyses and annotations. Media storage holds the files. | Lane detection, band detection and SAM 2.1 outline previews try WebGPU and fall back to the CPU. Each result shows the device and elapsed time. |
 
 [Model downloads and hardware](docs/MODELS.md) explains the first download, cache,
 offline limits and how to verify the active backend. A browser cache is disposable.

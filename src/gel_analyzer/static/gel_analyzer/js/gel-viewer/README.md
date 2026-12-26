@@ -159,7 +159,8 @@ gel-viewer/
 │   ├── inference-utils.js      # Image preprocessing utilities
 │   ├── band-model-engine.js    # Band model: main-thread side, one worker, model loaded once
 │   ├── outline-tool.js          # SAM 2.1 preview, cancellation and acceptance
-│   ├── sam2-worker.js           # Per-image encoder and box decoder in WASM
+│   ├── onnx-session.js          # Worker startup, hardware selection and CPU retry
+│   ├── sam2-worker.js           # Per-image encoder and box decoder
 │   └── band-model-worker.js    # Band model: ONNX Runtime Web 1.24.3, WebGPU then WASM, ultralytics-exact pre/post
 │
 └── modals/
@@ -1121,14 +1122,15 @@ Orchestrates YOLO inference using ONNX Runtime Web in a Web Worker.
 ```javascript
 const inferenceEngine = new InferenceEngine({
     eventBus: eventBus,
-    modelUrl: '/static/gel_analyzer/ml/gel_analysis.onnx'
+    ...window.gelViewer.options.laneModel
 });
 
 // Initialize (loads ONNX Runtime + model)
 await inferenceEngine.initialize();
 
 // Run inference on image
-const detections = await inferenceEngine.runInference(imageElement);
+const { detections, metadata } = await inferenceEngine.runInference(imageElement);
+// metadata.backend and metadata.inferenceMs describe the completed run.
 // Returns: [{ bbox: [x,y,w,h], confidence: 0.95, class_name: 'sample_lane', lane_type: 'SAMPLE', polygon: [[x1,y1],...] }]
 
 // Get inferred gel type

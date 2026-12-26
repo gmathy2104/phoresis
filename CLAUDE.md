@@ -83,7 +83,7 @@ Direct pushes to `main` were authorised for the v1.0.x bug-hunt cycle. From v1.1
 - Never reference a CDN. Vendor everything under `src/<app>/static/<app>/{js,css}/vendor/` and reference via `{% static %}`. For dynamic ES `import()`, expose the URL through `window.PHORESIS_URLS.<key>` in `base.html` so WhiteNoise's manifest hash applies (AGENTS.md §1).
 - Wrap every `localStorage` / `sessionStorage` access in `try/catch` — Edge Tracking Prevention / Safari Lockdown / Firefox Strict throw `SecurityError` and an unguarded throw inside `alpine:init` kills every `$store.*` on the page (AGENTS.md §3). Reference helpers: `safeLocalGet` / `safeLocalSet` in `src/phoresis_ui/static/phoresis_ui/js/alpine-init.js`.
 - Media lives in the **external named volume** `phoresis_phoresis_media`, not a host bind-mount. `docker compose down -v` cannot wipe it; the only supported wipe path is `scripts/wipe-media.ps1` (auto-backs up + 3 confirmations). Don't change the `external: true` declaration (AGENTS.md §9).
-- Git LFS supplies the four ONNX files and WASM runtime. See [model checks](docs/MODELS.md).
+- Git LFS supplies the five ONNX files and WASM runtime. See [model checks](docs/MODELS.md).
 - Media is read and written through the storage (`field.open()`, `storage.size()`), never through a `MEDIA_ROOT` path: on the Mac install an archived original lives on an external disk (AGENTS.md §12).
 - `/welcome/` is the one page open without signing in (an anonymous `/` lands there). It draws a computed gel only (`dashboard/welcome.py`); counts and links into the pages are for a signed-in account.
 - The API authenticates by the browser session only, and `TwoFactorMiddleware` + django-axes guard sign-in: no Basic/token auth, no per-address lockout (AGENTS.md §13).

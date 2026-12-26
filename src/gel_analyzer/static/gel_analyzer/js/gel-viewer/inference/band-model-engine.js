@@ -23,7 +23,7 @@
             this.workerUrl = options.workerUrl;
             this.worker = null;
             this.backend = null;
-            this.webgpuError = null;
+            this._loaded = null;
             this._loading = null;
             this._loadedKey = null;
             this._loadCallbacks = null;
@@ -34,7 +34,7 @@
         /**
          * Load the model in the worker (once: a second call with the same model returns the same promise).
          * @param {Object} options - {modelUrl, sha256, backend: 'auto'|'wasm', onProgress}
-         * @returns {Promise<{backend: string, webgpuError: ?string, verified: boolean}>}
+         * @returns {Promise<{backend: string, verified: boolean}>}
          */
         load({ modelUrl, sha256, backend = 'auto', onProgress = null }) {
             const key = `${modelUrl}|${sha256}|${backend}`;
@@ -43,7 +43,7 @@
             }
             this.destroy();
             this._loadedKey = key;
-            this.worker = new Worker(this.workerUrl);
+            this.worker = global.GelViewer.InferenceUtils.createWorker(this.workerUrl);
             this.worker.onmessage = (event) => this._onMessage(event.data || {});
             this.worker.onerror = (event) => this._fail(new Error(event.message || 'The band model worker failed to start'));
             this._loading = new Promise((resolve, reject) => {
@@ -110,10 +110,16 @@
             this._fail(new Error('The band model was unloaded'));
             this._loading = null;
             this._loadedKey = null;
+            this._loaded = null;
         }
 
         _onMessage(msg) {
             if (msg.type === 'progress') {
+                if (msg.stage === 'fallback') {
+                    this.backend = 'wasm';
+                    if (this._loaded) this._loaded.backend = 'wasm';
+                    for (const job of this._pending.values()) job.onProgress?.(msg);
+                }
                 if (msg.id != null) {
                     const job = this._pending.get(msg.id);
                     if (job && job.onProgress) job.onProgress(msg);
@@ -121,19 +127,22 @@
                     this._loadCallbacks.onProgress(msg);
                 }
             } else if (msg.type === 'loaded') {
+                this._loaded = msg;
                 this.backend = msg.backend;
-                this.webgpuError = msg.webgpuError || null;
                 if (this._loadCallbacks) {
                     this._loadCallbacks.resolve(msg);
                     this._loadCallbacks = null;
                 }
             } else if (msg.type === 'detected') {
+                this.backend = msg.backend;
                 const job = this._pending.get(msg.id);
                 if (job) {
                     this._pending.delete(msg.id);
                     job.resolve(msg);
                 }
             } else if (msg.type === 'error') {
+                // A failed CPU retry can leave the worker with no usable session.
+                this._loadedKey = null;
                 const error = new Error(msg.message || 'The band model failed');
                 if (msg.id != null && this._pending.has(msg.id)) {
                     this._pending.get(msg.id).reject(error);

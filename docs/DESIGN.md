@@ -155,5 +155,10 @@ live test server and generated accounts. They exercise page widths, table scroll
 filters, theme selection with storage blocked, keyboard navigation, sidebar pinning
 and text contrast for two button variants and seven badge variants.
 The SAM 2.1 test runs both ONNX graphs on a synthetic rectangle, cancels a preview,
-then applies a second preview and checks the saved outline after reloading. To run
-the layout checks without model files, append `-k "not sam2"` to the pytest command.
+then applies a second preview and checks the saved outline after reloading.
+The lane tests compare automatic selection with forced CPU on a synthetic grid.
+The band test checks the preview without saving. Set `PHORESIS_EXPECT_WEBGPU=1`
+in the command above to require WebGPU on the automatic path. For layout checks
+without model files, append `-k "not sam2 and not model_device"` to the command.
+Exercise adapter denial, device loss and failed retries independently with
+`node src/gel_analyzer/static/gel_analyzer/js/gel-viewer/__tests__/onnx-session.test.js`.

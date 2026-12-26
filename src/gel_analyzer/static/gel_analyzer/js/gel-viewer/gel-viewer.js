@@ -2227,7 +2227,7 @@
             }
 
             // Check if inference is already running
-            if (this.inferenceEngine && this.inferenceEngine.isInferring) {
+            if (this.inferenceEngine?.isInitializing || this.inferenceEngine?.isInferring) {
                 this._showMessage('Detection already in progress...');
                 return;
             }
@@ -2235,30 +2235,10 @@
             // Confirmation if lanes already exist - REPLACE behavior
             const existingLaneCount = this.stateManager.getLaneCount();
             const existingBandCount = this.stateManager.getBandCount();
-            if (existingLaneCount > 0 && this.confirmationManager) {
+            const replace = existingLaneCount > 0 && this.confirmationManager;
+            if (replace) {
                 const confirmed = await this.confirmationManager.confirmDetectLanes(existingLaneCount, existingBandCount);
                 if (!confirmed) return;
-
-                // Delete all existing lanes (and their bands) before detection
-                this._showLoading('Clearing existing annotations...');
-                try {
-                    await this.apiClient.deleteAllLanes();
-                    this.stateManager.clearAll();
-                    // Nothing pending can still apply: the saved lanes are gone with their bands, the unsaved ones
-                    // with the canvas. Left pending, a lane drawn by hand came back at the next Save beside the
-                    // detected ones, an edit of a replaced lane failed every Save, and the backup offered them again.
-                    this.stateManager.markClean();
-                    this.renderer.clearAll();
-                    // Every lane is gone server-side, the HCP reference with it (SET_NULL).
-                    this.readout.referenceLaneId = null;
-                    this.renderer.setReferenceLane(null);
-                    this._updateToolbarState();
-                } catch (error) {
-                    console.error('Failed to clear existing lanes:', error);
-                    this._hideLoading();
-                    this._showMessage(`❌ Failed to clear existing lanes: ${(error && error.message) || error}`);
-                    return;
-                }
             }
 
             try {
@@ -2268,7 +2248,7 @@
 
                     this.inferenceEngine = new InferenceEngine({
                         eventBus: this.eventBus,
-                        modelUrl: '/static/gel_analyzer/ml/gel_analysis.onnx',
+                        ...this.options.laneModel,
                         imageWidth: this.options.imageWidth,
                         imageHeight: this.options.imageHeight,
                         // A 25 % floor: the review's slider starts at 50 %, the old cut, and can bring back
@@ -2309,6 +2289,29 @@
                 const results = await this.inferenceEngine.runInference(imageEl);
                 console.log('Auto-detect: Inference complete', results);
 
+                // Keep the saved work intact if both GPU and CPU fail.
+                if (replace) {
+                    this._showLoading('Clearing existing annotations...');
+                    try {
+                        await this.apiClient.deleteAllLanes();
+                        this.stateManager.clearAll();
+                        // Nothing pending can still apply: the saved lanes are gone with their bands, the unsaved ones
+                        // with the canvas. Left pending, a lane drawn by hand came back at the next Save beside the
+                        // detected ones, an edit of a replaced lane failed every Save, and the backup offered them again.
+                        this.stateManager.markClean();
+                        this.renderer.clearAll();
+                        // Every lane is gone server-side, the HCP reference with it (SET_NULL).
+                        this.readout.referenceLaneId = null;
+                        this.renderer.setReferenceLane(null);
+                        this._updateToolbarState();
+                    } catch (error) {
+                        console.error('Failed to clear existing lanes:', error);
+                        this._hideLoading();
+                        this._showMessage(`❌ Failed to clear existing lanes: ${(error && error.message) || error}`);
+                        return;
+                    }
+                }
+
                 // Extract detections from results
                 const detections = results?.detections || [];
                 const gelType = results?.inferredGelType || 'UNKNOWN';
@@ -2322,7 +2325,7 @@
                     // Show the review; a click on the gel is a click on a detected lane, not a lane being drawn
                     console.log('Auto-detect: Showing review panel...');
                     this.toolManager.setTool('select');
-                    this.reviewPanel.show(detections, gelType);
+                    this.reviewPanel.show(detections, gelType, results.metadata);
 
                     // Save raw YOLO results to server
                     try {
@@ -2340,7 +2343,9 @@
                     this._showMessage(`${kept} lanes detected - review them on the gel`);
                 } else {
                     console.log('Auto-detect: No detections returned');
-                    this._showMessage('No lanes detected');
+                    const info = results?.metadata;
+                    const detail = info ? ' · ' + global.GelViewer.InferenceUtils.computeLabel(info.backend, info.inferenceMs) : '';
+                    this._showMessage('No lanes detected' + detail);
                 }
 
             } catch (error) {
