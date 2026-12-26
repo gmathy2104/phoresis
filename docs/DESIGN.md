@@ -140,11 +140,12 @@ The Phoresis app icon is a gradient lane silhouette overlaid with three horizont
 
 ## 11. Browser checks
 
-From an isolated development checkout with a test database, build the local assets and
+From an isolated development checkout with a test database and [LFS assets](MODELS.md), build the local assets and
 run the optional [Playwright tests](../tools/test_responsive.py). Playwright is a test
 tool only. With Chrome already installed, the following commands use the project lockfile and add Playwright only for the test run.
 
 ```sh
+git lfs pull
 npm run build:css
 PHORESIS_BROWSER=chrome uv run --frozen --extra dev --with playwright python -m pytest tools/test_responsive.py
 ```
@@ -153,3 +154,6 @@ Omit `PHORESIS_BROWSER` to use Playwright's installed Chromium. The tests use Dj
 live test server and generated accounts. They exercise page widths, table scrolling,
 filters, theme selection with storage blocked, keyboard navigation, sidebar pinning
 and text contrast for two button variants and seven badge variants.
+The SAM 2.1 test runs both ONNX graphs on a synthetic rectangle, cancels a preview,
+then applies a second preview and checks the saved outline after reloading. To run
+the layout checks without model files, append `-k "not sam2"` to the pytest command.

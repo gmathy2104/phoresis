@@ -1,136 +1,157 @@
-# Deployment guide
+# Deployment and recovery
 
-This guide covers everything that happens once code is merged to `main`: how releases get cut, how images get built and pushed to GHCR, how Watchtower updates a running install, how to roll back, how to back up and restore, and what to do when something on the running stack misbehaves.
+[Home](../README.md) · [Mac installation](INSTALL-MAC.md) · [Windows installation](INSTALL.md) · [Architecture](ARCHITECTURE.md)
 
-For end-user installation, see [INSTALL.md](INSTALL.md). For the runtime container layout, see [ARCHITECTURE.md](ARCHITECTURE.md#container-layout).
+## Which version is running?
 
-## 1. Release flow
+A commit on `main`, a GitHub release, a published container and a running installation
+can all have different revisions. Check the one you intend to change.
 
-Every commit on `main` follows [Conventional Commits](https://www.conventionalcommits.org). `release-please` watches `main`, classifies each commit (`feat:` → MINOR, `fix:` → PATCH, `feat!:` / `BREAKING CHANGE:` → MAJOR), and keeps a draft "Release PR" up to date. Merging that PR:
-
-1. Tags the repo `vX.Y.Z`.
-2. Updates `CHANGELOG.md` with the curated release notes.
-3. Triggers the `release.yml` GitHub Actions workflow.
-4. The workflow runs a Docker matrix build (`cpu` and `cuda` variants) and pushes:
-   - `ghcr.io/gmathy2104/phoresis:vX.Y.Z-cpu`
-   - `ghcr.io/gmathy2104/phoresis:latest-cpu`
-   - `ghcr.io/gmathy2104/phoresis:vX.Y.Z-cuda`
-   - `ghcr.io/gmathy2104/phoresis:latest-cuda`
-5. Creates a GitHub Release with the matching changelog excerpt.
-
-```mermaid
-sequenceDiagram
-  Developer->>GitHub: push commits (feat:, fix:, ...)
-  GitHub->>release-please: workflow run
-  release-please->>GitHub: open / update Release PR
-  Developer->>GitHub: merge Release PR
-  GitHub->>GitHub: tag vX.Y.Z + Release
-  GitHub->>GHCR: matrix build push
-  GHCR-->>Watchtower: new digest available
-```
-
-There is no manual step. The maintainer's only judgement is "merge the Release PR, or wait for one more change".
-
-## 2. Versioning
-
-Phoresis follows [SemVer 2.0](https://semver.org):
-
-- **MAJOR** (`X.0.0`) — breaking change to user data format, settings layout, or the deployment topology. Requires a documented migration.
-- **MINOR** (`x.Y.0`) — backwards-compatible feature addition.
-- **PATCH** (`x.y.Z`) — backwards-compatible bug fix or perf improvement.
-
-Pre-1.0 the rules are slightly relaxed: `0.x.y` may include breaking changes on a MINOR bump. From `1.0.0` onward the strict rules apply.
-
-## 3. Image variants
-
-Two image variants are published per release:
-
-| Tag | Base | Use |
-|---|---|---|
-| `:vX.Y.Z-cpu` / `:latest-cpu` | `python:3.12-slim` | default — works on any laptop |
-| `:vX.Y.Z-cuda` / `:latest-cuda` | `nvidia/cuda:12.x-runtime` | optional — speeds up hybrid band detection if an NVIDIA GPU is present |
-
-The user picks one in `.env`:
-
-```bash
-PHORESIS_IMAGE_VARIANT=cpu     # default
-# or
-PHORESIS_IMAGE_VARIANT=cuda
-```
-
-`docker-compose.yml` interpolates this into the image reference (`ghcr.io/gmathy2104/phoresis:latest-${PHORESIS_IMAGE_VARIANT}`), so a switch is a `.env` edit + `docker compose pull && up -d`.
-
-## 4. Watchtower
-
-Watchtower is included in the compose stack. It polls GHCR once per day at 03:00 local time (`WATCHTOWER_SCHEDULE: "0 0 3 * * *"`) for a new digest on `:latest-${PHORESIS_IMAGE_VARIANT}`. When it sees one, it pulls the new image and recreates the labelled containers in place.
-
-**Scope** — Watchtower honors the `com.centurylinklabs.watchtower.enable` label and only touches:
-
-- `web`
-- `worker`
-- `scheduler`
-
-It explicitly does **not** touch `caddy` (which holds the trusted self-signed CA) or `redis` (which holds in-flight Celery tasks). Those are upgraded only when the user runs `scripts/update.ps1`.
-
-Watchtower's logs go to `docker compose logs watchtower`; the schedule and scope can be overridden in `.env` via `WATCHTOWER_SCHEDULE` and `WATCHTOWER_INCLUDE_RESTARTING`.
-
-## 5. Manual update
-
-Runs the equivalent of "Watchtower right now, but for everything":
-
-```powershell
-.\scripts\update.ps1
-```
-
-This script pulls every image in `docker-compose.yml` (including Caddy and Redis), runs `docker compose up -d --remove-orphans`, prunes dangling images, and prints the resulting version of each container. It's safe to run any time — if no images changed, it's a no-op.
-
-## 6. Rollback
-
-If a release introduces a regression, pin to the previous version:
-
-```powershell
-.\scripts\update.ps1 -Rollback v1.2.3
-```
-
-Behind the scenes this writes `PHORESIS_IMAGE_TAG=v1.2.3-${variant}` into `.env` (overriding the `latest-` reference), runs `docker compose up -d`, and prints a reminder that **Watchtower is now disabled for this install** — because Watchtower only watches `:latest-*`, a pinned tag means no automatic upgrades will happen until the pin is removed (`scripts/update.ps1 -Unpin`).
-
-User data is never affected by a rollback: the database is on the host and the media bind-mount lives outside Docker, so the only thing that changes is the running image.
-
-## 7. Backup + restore
-
-`scripts/backup.ps1` does a full backup (Postgres `pg_dump` + media bind-mount + `.env`) into a timestamped folder under `${PHORESIS_BACKUP_DIR}` (default: `%USERPROFILE%/Phoresis-Backups`). It is intended to be wired up to Windows Task Scheduler for daily automatic runs — see [INSTALL.md §11](INSTALL.md#11-backup-setup).
-
-`scripts/restore.ps1` is interactive: it lists the available backups, prompts for which one to restore, stops the running stack, restores the database (`pg_restore --clean --if-exists`), restores the media bind-mount (`robocopy /MIR`), restores `.env`, and starts the stack back up. It always prompts for confirmation before doing anything destructive.
-
-## 8. Healthchecks
-
-| Endpoint | Returns | Used by |
-|---|---|---|
-| `GET /healthz/` | 200 if DB + Redis reachable + at least one Celery worker present, 503 otherwise | Caddy upstream gating |
-| `GET /readyz/` | 200 if migrations applied + collectstatic ran, 503 otherwise | Compose `healthcheck` directive |
-| Celery — `inspect ping` | per-worker pong | `/healthz/` worker check |
-
-Caddy's `reverse_proxy` is configured with `health_uri /healthz/` and `health_interval 5s`. If a `web` container fails the check three times in a row, Caddy stops sending it traffic until it recovers. If `/healthz/` returns 503, the body lists which dependency is unhealthy (DB / Redis / workers) — that is the first place to look when the browser shows "502 Bad Gateway".
-
-## 9. Logs
-
-| Source | How to read |
+| Target | Check |
 |---|---|
-| Each service's stdout / stderr | `docker compose logs <service>` (e.g. `docker compose logs -f web`) |
-| Persistent file logs | host path `${PHORESIS_LOG_DIR}` (default `./_phoresis_data/logs`), bind-mounted into each container at `/var/log/phoresis/` |
-| Caddy access log | `${PHORESIS_LOG_DIR}/caddy/access.log` |
-| `ErrorLog` table | Django admin → `phoresis_core` → `Error logs` |
+| Source | `git status --short --branch` and `git log -1 --oneline` |
+| Mac service | `make mac-status` compares the checkout with the installed revision recorded in `run/deployed-rev`. |
+| Windows site | `.\scripts\phoresis.ps1 images` shows the running image IDs. Inspect the variant and any explicit image pin in the local configuration. |
+| Release | Check the [release notes](../CHANGELOG.md), GitHub tag, [workflow runs](https://github.com/gmathy2104/phoresis/actions/workflows/release.yml) and registry tag. |
 
-The `PHOR-` reference ID a user sees on the branded 500 page is the primary key of the matching `ErrorLog` row, so support requests pasting that ID get to the stack trace in one click.
+## Update the Mac
 
-## 10. Common troubleshooting
+Wait for ongoing jobs to finish and check the last successful backup. Run from the
+installed main checkout, with a clean tracked tree and the archive disk connected if used.
 
-| Symptom | Likely cause | Fix |
-|---|---|---|
-| `https://phoresis/` shows cert warning | Caddy CA not trusted | Re-run `install.ps1` (it runs `Import-Certificate`) |
-| Web container in `unhealthy` loop | Postgres unreachable | Check `pg_hba.conf` allows the Docker bridge subnet (typically `172.17.0.0/16`) |
-| Worker stuck at "no workers" in `/healthz/` | Redis container not started | `docker compose up -d redis` |
-| Pull fails on Watchtower | GHCR image went private, or rate-limited | Add `WATCHTOWER_AUTH_USERNAME` / `WATCHTOWER_AUTH_PASSWORD` to `.env` (PAT with `read:packages`) |
-| Media files missing after upgrade | New install on a host with the legacy `phoresis_media` named volume | Re-run `install.ps1` — it auto-migrates the volume contents to `${PHORESIS_MEDIA_DIR}` |
-| `docker compose up -d` fails with "address already in use :443" | Another service (Skype, IIS, another Caddy) is on 443 | Stop the conflicting service or override `PHORESIS_HTTPS_PORT` in `.env` |
-| Slow band detection | CPU variant on a GPU laptop | Switch `PHORESIS_IMAGE_VARIANT=cuda` and `scripts\update.ps1` |
+```sh
+make mac-status
+scripts/mac/phoresis.sh update
+make mac-status
+```
+
+The [script](../scripts/mac/phoresis.sh) pulls the current branch with `--ff-only`,
+compares it with the installed revision, checks LFS, attempts a backup, builds the
+environment and CSS, stops services, prepares Django and starts services again.
+A backup warning can allow the update to continue. Confirm there is a usable snapshot
+before an important change. Check the welcome and sign-in pages as well as health
+after every build. Pulling files alone can leave templates ahead of the asset manifest.
+
+`update --release` checks out the latest version tag, leaving a detached HEAD.
+Return to a tracking branch deliberately before resuming branch updates.
+The nightly job can follow `release` or `branch` via `PHORESIS_AUTO_UPDATE`. The
+default is `off`. See the [Mac guide](INSTALL-MAC.md#backups) for retention, storage
+verification, disk permissions and the separate backup of archived originals.
+
+## Update Windows
+
+First review the host clone, snapshot the database and media and preserve `.env`.
+Confirm the intended CPU tag exists, or for CUDA update the **source checkout** to
+the intended revision before building. Run the scripts individually and inspect
+the result of each step.
+
+```powershell
+.\scripts\backup.ps1
+.\scripts\update.ps1
+.\scripts\phoresis.ps1 images
+.\scripts\phoresis.ps1 ps
+curl.exe -fsS https://phoresis/healthz/
+```
+
+[update.ps1](../scripts/update.ps1) reads `PHORESIS_IMAGE_VARIANT`. It pulls images for
+CPU or rebuilds CUDA from the current checkout. It runs Compose up and checks liveness.
+A normal update removes `PHORESIS_APP_IMAGE` and previous pin variables from `.env`.
+Record custom image settings first. The script does not pull Git changes.
+
+[Watchtower](../docker/docker-compose.yml) runs at 03:00 in the configured time zone
+(default `Europe/Brussels`). Only web, worker and scheduler carry the opt-in label.
+Check `.\scripts\phoresis.ps1 logs --tail 80 watchtower` to confirm successful updates.
+Registry access from the host alone does not demonstrate access from Watchtower.
+Plan a manual rebuild for CUDA. Keep backups ahead of scheduled updates.
+
+## Rollback
+
+A previous application image cannot undo a database migration. Review schema
+compatibility and have a tested recovery point before changing versions.
+
+- On Windows CPU, `.\scripts\update.ps1 -Rollback vX.Y.Z` accepts a numeric release
+  such as `v1.2.3` **if the matching CPU tag exists**. It sets `PHORESIS_APP_IMAGE`
+  to that version. This stops following `latest-cpu`. The Compose labels still
+  allow Watchtower to monitor the pinned tag. A normal update clears the pin.
+- For CUDA, a pin changes the image name while the build still uses the local source.
+  Verify the checkout and LFS files for the intended version before rebuilding.
+- On the Mac, identify a compatible known-good revision, preserve current data and
+  use the installation script to rebuild and prepare that revision. Verify the
+  installed commit and pages again. Review automatic updates before leaving a pin.
+
+## Backup and recovery
+
+### Windows
+
+[backup.ps1](../scripts/backup.ps1) uses host `pg_dump` and `gzip` plus an Alpine
+container to archive the external volume. Check those tools and Docker first.
+Run it during a quiet period. The default destination is
+`%USERPROFILE%\Phoresis-Backups\YYYY-MM-DD_HHmmss` with 30 days of retention.
+Use `-OutDir` and `-RetentionDays` to change them. Keep another copy off the host.
+
+- Require `db.sql.gz`, `media.tar.gz` and `meta.json`. A media failure can leave a
+  database-only snapshot. Verify both archives, including `gzip -t` on the database
+  and `tar -tzf` on the media, and rehearse a restore on an isolated host. A file's
+  existence alone is insufficient, especially with binary output redirected by PowerShell.
+- Back up `.env` separately in a protected location. The snapshot contains metadata
+  about the image variant and pin, and excludes the secret file.
+- In Windows Task Scheduler, use the account with Docker and database access.
+  Run `powershell.exe` with `-NoProfile -File "C:\path\to\phoresis\scripts\backup.ps1"`.
+  Replace the path, set a daily trigger before the update window, test it once and
+  inspect the resulting archives. Check that the account can run Docker at that time.
+
+**Restoring overwrites data.** [restore.ps1](../scripts/restore.ps1) lets you select a
+snapshot, can stop the stack before confirmation, and asks for `RESTORE` before
+recreating the database. It replaces the media contents when the archive exists and
+starts the stack again. Check Postgres administrator access and the target database,
+volume and credentials beforehand. Inspect the result of each stage. A database
+restore can succeed while the media restore fails. Verify accounts, a known file,
+image access and worker health before reopening the site. GPU operators should also
+verify the GPU overlay after recovery.
+
+### Mac
+
+`scripts/mac/phoresis.sh backup` creates a dated PostgreSQL dump. The optional
+media mirror tracks the current files on the fast disk when the destination is on
+a different disk. Deleted files can disappear from that mirror. Keep a separate
+backup of the archive disk, the configuration and any history you need.
+Review [storage and backups](INSTALL-MAC.md#backups) before using `restore DIR`.
+
+## Health and logs
+
+| Request | Interpretation |
+|---|---|
+| `GET /healthz/live/` | Django can respond. The Docker web healthcheck and Caddy probe use this inexpensive endpoint. |
+| `GET /healthz/` | Read `overall` and `subsystems`. Database or Redis failure gives 503. Missing workers alone give 200 with `degraded`. The optional archive status is informational. |
+| `GET /healthz/celery/` | 200 when a worker replies, 503 otherwise. |
+| `GET /welcome/` and `/accounts/login/` | Exercise the templates and static manifest. Check CSS and scripts in the browser as well. |
+
+See [healthz.py](../src/phoresis_core/healthz.py). Use `make mac-logs` on the Mac
+or `.\scripts\phoresis.ps1 logs --tail 100 web worker caddy` on Windows.
+Superusers can correlate the error reference with grouped events at `/errors/`.
+Keep secrets, cookies, filenames and personal information out of public reports.
+
+## Troubleshooting
+
+| Symptom | First checks |
+|---|---|
+| HTTPS warning or connection refused | Check hostname resolution, the listener on 443 and the trusted local Caddy authority. On Mac use the URL and port shown by `make mac-status`. |
+| 502 or 503 | Check web logs, the three probes above and the PostgreSQL host and port. Windows containers reach the host through `host.docker.internal`. |
+| 403 after sign-in | Compare the HTTPS origin, `DJANGO_ALLOWED_HOSTS`, `DJANGO_CSRF_TRUSTED_ORIGINS` and proxy headers. Keep the session and media checks in place. |
+| Missing media | Check sign-in, the external Windows volume or the Mac archive status and permissions. Avoid recreating storage during diagnosis. |
+| Unstyled page or missing model | Check the [asset inventory](MODELS.md), manifest and running revision. Confirm static files and templates were built together. |
+| Pending jobs | Inspect the worker and its Redis connection. The worker must consume `default,heavy` on the same broker as Django. |
+
+## Publishing a release
+
+The [release workflow](../.github/workflows/release.yml) runs release-please on
+pushes to `main`. Its release PR updates the changelog and version. Check the tag and
+release after merging that PR. The image job runs on a version tag push or manual
+dispatch. Check it actually ran. For a manual rebuild select the matching tag as
+the workflow reference as well as specifying the version input. The workflow
+checks out the selected reference and uses the input for the image name.
+A rebuild also publishes `latest-cpu`.
+
+The published image is `ghcr.io/gmathy2104/phoresis-app` with tags `vX.Y.Z-cpu`
+and `latest-cpu`. Web, worker and scheduler share it. The tag workflow also has
+a job for attaching an SBOM. CUDA builds remain local.

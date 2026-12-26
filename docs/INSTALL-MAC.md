@@ -4,6 +4,11 @@ How to run Phoresis on a Mac mini (or any Apple Silicon Mac) that stays on, next
 self-hosted apps such as CamHub. The Windows install ([INSTALL.md](INSTALL.md)) is unchanged: the two
 are independent ways to run the same code.
 
+**Connecting from a PC or another Mac?** Use the server's HTTPS address in your browser.
+For a shared local site this is usually `https://phoresis.local/`. Trust the site's
+local authority as described below, then sign in. The [ONNX files](MODELS.md) load on
+demand in the client browser. Only the server needs these installation commands.
+
 ## Common Mac service commands
 
 Start in the main checkout with the read-only commands.
@@ -19,7 +24,7 @@ Start in the main checkout with the read-only commands.
 | `make mac-restart` | Interrupt and restart this app's services. |
 
 The checks include PostgreSQL, Git LFS and the HTTPS proxy. The installer may download model
-files through Git LFS. For a trial without band detection, use `PHORESIS_SKIP_LFS=1` for both
+files through Git LFS. For a trial without the browser models, use `PHORESIS_SKIP_LFS=1` for both
 the preview and install commands. Back up the database and media before changing a running
 installation. For updates, run `scripts/mac/phoresis.sh update`.
 
@@ -39,20 +44,20 @@ or choose unused `DB_USER` and `DB_NAME`. The installer leaves the existing pass
 | Processes | six Docker containers | native processes, no Docker |
 | Kept alive by | Docker `restart: unless-stopped` | launchd (`local.phoresis.*` LaunchAgents) |
 | PostgreSQL | native, on the host | native (Homebrew), database `phoresis` in the shared server |
-| Redis | a container | native, an instance of its own (`127.0.0.1:6390`, password) |
+| Redis | a container | native, an instance of its own (first available of ports 6390–6392 on loopback, password) |
 | HTTPS | Caddy container, `https://phoresis` | the socle's Caddy when the Mac has one (`https://phoresis.local`); else its own, on the first free port of 443, 8443, 8444, 8445 |
 | Media | Docker volume `phoresis_phoresis_media` | a folder on the Mac, plus an optional archive on an external disk |
-| Updates | Watchtower, nightly | `phoresis.sh update` (nightly on request) |
+| Updates | Watchtower for published CPU images, manual CUDA rebuild | `phoresis.sh update` (nightly on request) |
 | Backups | `scripts/backup.ps1` | nightly, automatic |
 
-Why native: a container on a Mac runs inside a Linux virtual machine, which costs memory, cannot use
-the Mac's GPU, and adds a file-sharing layer between the app and its disks. Natively, Python and its
-numeric libraries are Apple Silicon builds, PyTorch can use the GPU (MPS), and the app reads its disks
-directly. One entry point does everything: `scripts/mac/phoresis.sh`.
+The service uses native Apple Silicon builds and reads the Mac's disks directly.
+The server stores the images, accounts and saved annotations. For an editor running
+on another computer, the browser on that computer supplies the CPU or GPU for inference.
+Check the [deployment guide](DEPLOYMENT.md) before updating the service.
 
 ## Living next to CamHub
 
-Nothing is shared except the PostgreSQL server, where each app has its own database and role.
+Apps can share a PostgreSQL server and the socle's Caddy. Each app has its own database, role and Redis instance. The ports below are examples. Check `make mac-status` on the installed host.
 
 | | CamHub | Phoresis |
 |---|---|---|
@@ -178,7 +183,11 @@ git clone https://github.com/gmathy2104/phoresis.git ~/phoresis
 ```
 
 ```bash
-~/phoresis/scripts/mac/phoresis.sh install
+cd ~/phoresis
+make mac-doctor
+make mac-preview
+# Once the plan and ports look right
+make mac-install
 ```
 
 It asks for the admin account once, and for a second account without admin rights if you want one (Enter
@@ -343,7 +352,7 @@ Every night at 02:30 (`local.phoresis.nightly`), and on demand with `backup`:
 The backup folder is `PHORESIS_BACKUP_DIR`; by default `backups/` next to the media archive (so on
 the external disk), else in the data folder. If its disk is not connected the backup is skipped, and
 `status` says so. The same job rotates logs above 20 MB. With `PHORESIS_AUTO_UPDATE=release` it also
-moves to the latest release tag after the backup.
+moves to the latest release tag after the backup. The `branch` setting follows the current tracking branch. Automatic updates default to `off`.
 
 ## Files
 

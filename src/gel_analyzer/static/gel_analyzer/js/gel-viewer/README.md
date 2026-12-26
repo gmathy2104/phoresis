@@ -1,7 +1,6 @@
 # GelViewer JavaScript Architecture
 
-> Comprehensive documentation for the GelViewer annotation editor.
-> Last updated: January 2026
+> [Client and server responsibilities, model downloads and versions](../../../../../../docs/MODELS.md)
 
 ## Table of Contents
 
@@ -154,11 +153,13 @@ gel-viewer/
 │   ├── review-panel.js                # YOLO detection review panel
 │   └── teacher-panel.js               # Detection teaching/calibration
 │
-├── inference/                   # Phase 3: YOLO inference
+├── inference/                   # Browser workers
 │   ├── inference-engine.js     # Main orchestrator, lazy model loading
 │   ├── inference-worker.js     # Web Worker for ONNX Runtime
 │   ├── inference-utils.js      # Image preprocessing utilities
 │   ├── band-model-engine.js    # Band model: main-thread side, one worker, model loaded once
+│   ├── outline-tool.js          # SAM 2.1 preview, cancellation and acceptance
+│   ├── sam2-worker.js           # Per-image encoder and box decoder in WASM
 │   └── band-model-worker.js    # Band model: ONNX Runtime Web 1.24.3, WebGPU then WASM, ultralytics-exact pre/post
 │
 └── modals/
@@ -1727,3 +1728,17 @@ stateManager.clearLocalStorage();
 
 - [Gel Analyzer module README](../../../../docs/README.md) — Django app documentation
 - [Phoresis architecture](../../../../../../docs/ARCHITECTURE.md) — system overview, data flow, container layout
+
+## Outline review
+
+On an editable saved band, `refine-outline` opens the native `#gv-outline` dialog.
+`OutlineTool` registers the dialog with `GelViewer.Layers` to keep keyboard events
+away from the canvas. The template supplies versioned URLs for the SAM 2.1 worker and
+its two ONNX files. This worker is scoped to the current editor image.
+
+A box from the existing band is mapped to a square 1024-pixel input. The worker
+encodes the displayed RGB image once and decodes each request using the cached feature
+maps. A positive mask component nearest the box centre supplies the outline. The dialog
+maps it back to image coordinates and shows a cropped preview. Applying uses
+`_updateBand` and the ordinary PUT route. Cancellation discards the proposal. Closing
+during inference terminates the worker. After review the idle timeout frees its memory.

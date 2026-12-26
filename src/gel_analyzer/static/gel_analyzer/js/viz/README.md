@@ -6,8 +6,8 @@ A two-layer JavaScript framework for mounting gel-analyzer visualizations **inli
 
 1. [Two-layer design overview](#1-two-layer-design-overview)
 2. [GelAnalyzer.Viz.Panel — base class](#2-gelanalyzervizpanel--base-class)
-3. [GelAnalyzer.Viz.mount — generic runtime](#3-gelanalyzervizdmount--generic-runtime)
-4. [GelAnalyzer.Viz.Comparison.mount — full comparison wrapper](#4-gelanalyzervizdcomparisonmount--full-comparison-wrapper)
+3. [GelAnalyzer.Viz.mount — generic runtime](#3-gelanalyzervizmount--generic-runtime)
+4. [GelAnalyzer.Viz.Comparison.mount — full comparison wrapper](#4-gelanalyzervizcomparisonmount--full-comparison-wrapper)
 5. [.ga-viz-root CSS containment](#5-ga-viz-root-css-containment)
 6. [DRY Django partials](#6-dry-django-partials)
 7. [Resolve endpoint and showcase](#7-resolve-endpoint-and-showcase)
@@ -441,7 +441,7 @@ The dashboard keeps it in `node.cfg.view`, so a theme or style remount restores 
 → `{update(opts), destroy()}`. Read-only: the whole gel (display file through `api_image_proxy`), every lane
 outlined, a veil over everything but the entry's lane, its bands, its `L<n>` pill, the kDa axis of the nearest
 ladder calibration and the lane's stored profile on the same y scale — one SVG in image-pixel space. A lane is
-read by its outline (Rule 2, `gel_analyzer/CLAUDE.md`): each item of `entry.lanes` carries the server's `outline`
+read by its outline: each item of `entry.lanes` carries the server's `outline`
 (`shape.outline_of`), read through `GelAnalyzer.LaneGeometry.outlineOfPayload` (`js/shared/lane-geometry.js`, which
 the host loads first — `gel_analyzer/viz/_foundation_assets.html` does). The lane number sits over the middle of
 the outline's top row, the pill under the middle of its bottom row (`LaneGeometry.bottomCentre`), and a band with no
@@ -459,7 +459,7 @@ display-file pixels, and a stretched photo would put the overlay beside the real
 ## LaneStrips — the samples' lanes side by side on one kDa axis
 
 `js/viz/lane-strips.js` + `css/lane-strips.css`: `GelAnalyzer.Viz.LaneStrips.mount(el, {strips, kind, showProfiles, eventBus})`
-→ `{update(opts), destroy()}`. Read-only. Spec: `docs/superpowers/specs/2026-10-11-sample-comparison-design.md` §3.
+→ `{update(opts), destroy()}`. Read-only. See the [comparison templates](../../../../templates/gel_analyzer/comparisons/).
 First host: the process-dev sample comparison page (`process_development/js/sample-compare/scmp-gel.js`).
 
 | Option | Description |
@@ -494,7 +494,7 @@ mark's tooltip) can differ by a few %.
 proxy answers `no-cache`, so a redraw never re-creates it). Each segment of a strip (between two ticks, or outside
 them) is a nested `<svg>` whose `viewBox` is the segment's rows over the outline's outer box
 (`LaneGeometry.outerBox`), holding a `<use>` of the image clipped by the lane's outline
-(`LaneGeometry.outlineOfPayload`, one `<clipPath>` per strip; Rule 2, `gel_analyzer/CLAUDE.md`). Adjacent segments
+(`LaneGeometry.outlineOfPayload`, one `<clipPath>` per strip). Adjacent segments
 overlap by 0.5 px against hairline seams. A tilted lane keeps its slant in its column; a straight tilted edge kinks
 slightly between segments of different scale. No `image.url` or no known size: a slab reading "no image" (the
 profile is still drawn). An image that fails to load, or a strip whose lane is missing from `entry.lanes`, is
