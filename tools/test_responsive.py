@@ -273,6 +273,7 @@ def grid(signed_in, settings, tmp_path):
     picture.filter(ImageFilter.GaussianBlur(radius=3)).save(png, "PNG")
     image = signed_in.gel_image
     image.width, image.height = picture.size
+    image.original_file.save("grid.png", ContentFile(png.getvalue()), save=False)
     image.display_file.save("grid.png", ContentFile(png.getvalue()))
     return signed_in
 
@@ -305,14 +306,51 @@ def test_lane_model_device(grid, page, cpu):
     page.locator("#review-reject-all").click()
 
 
-def test_band_model_device(shape, page):
-    analysis, band = shape
+@pytest.fixture
+def saved_grid(grid):
+    from gel_analyzer.models import Band, Lane
+
+    lanes = [
+        Lane.objects.create(analysis=grid, lane_number=n + 1, x=16 + 76 * n, y=8, width=70, height=610)
+        for n in range(8)
+    ]
+    band = Band.objects.create(
+        lane=lanes[0],
+        position_y=590,
+        bbox_x=24,
+        bbox_y=580,
+        bbox_width=56,
+        bbox_height=20,
+        created_by=grid.created_by,
+    )
+    return grid, band
+
+
+def test_band_model_device(saved_grid, page):
+    analysis, band = saved_grid
     page.goto(f"/analyses/{analysis.pk}/annotate/")
-    page.locator(f"#band-{band.pk}").wait_for()
+    saved = page.locator(f"#band-{band.pk}")
+    saved.wait_for()
+    saved_fill = saved.evaluate("el => getComputedStyle(el).fill")
+    assert saved_fill != "none"
     page.locator("#toggle-band-model").click()
     page.locator("#gv-bm-detect-btn").click()
     result = page.locator(".gv-bm-results-total")
     result.or_(page.locator("#gv-bm-error:visible")).first.wait_for(timeout=90000)
     assert result.is_visible(), page.locator("#gv-bm-error").inner_text()
     assert_device(result.inner_text())
+    proposals = page.locator("#band-model-previews .gv-bm-preview-band")
+    assert proposals.count() > 0
+    for theme in ("light", "dark"):
+        page.evaluate("theme => document.documentElement.dataset.theme = theme", theme)
+        assert proposals.evaluate_all("""
+            bands => bands.every(el => {
+                const style = getComputedStyle(el);
+                return style.fill === 'none' && style.stroke !== 'none'
+                    && style.strokeDasharray !== 'none' && style.pointerEvents === 'none';
+            })
+        """)
+        assert saved.evaluate("el => getComputedStyle(el).fill") == saved_fill
     page.keyboard.press("Escape")
+    assert proposals.count() == 0
+    assert saved.is_visible()
