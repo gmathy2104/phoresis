@@ -16,6 +16,7 @@
   }
 
   async function initCountUps(root = document) {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const targets = root.querySelectorAll("[data-countup]");
     if (!targets.length) return;
     const Up = await ensureCountUp();
@@ -36,6 +37,7 @@
   // View-transition wrapper for HTMX page swaps (Chrome / Edge)
   if (typeof document.startViewTransition === "function") {
     document.addEventListener("htmx:beforeSwap", (e) => {
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
       if (e.detail.swapStyle === "outerHTML" || e.target === document.body) {
         document.startViewTransition(() => {
           // HTMX completes the swap synchronously inside this callback
@@ -50,7 +52,7 @@
 // ============================================================================
 document.addEventListener("click", (e) => {
   const host = e.target.closest("[data-ripple]");
-  if (!host) return;
+  if (!host || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   host.classList.add("ui-ripple-host");
   const rect = host.getBoundingClientRect();
   const size = Math.max(rect.width, rect.height);

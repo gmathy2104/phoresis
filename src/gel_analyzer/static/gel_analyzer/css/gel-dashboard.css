@@ -10,6 +10,7 @@
     display: flex;
     flex-direction: column;
     height: 100vh;
+    height: 100dvh;
     min-height: 0;
     background: var(--ga-wb-bg);
     color: var(--ga-wb-text);
@@ -123,7 +124,7 @@
     min-width: 20px;
     padding: 1px 6px;
     border-radius: 999px;
-    background: var(--ga-wb-accent);
+    background: var(--ga-wb-action);
     color: var(--ga-wb-on-accent);
     font-size: 11px;
     font-weight: 700;
@@ -330,7 +331,7 @@
 /* The whole gel: the component's own tokens (css/sample-lane-gel.css, night defaults) follow the workbench's. */
 .gd-gel-host {
     --slg-slab: var(--ga-wb-inset);
-    --slg-lane: var(--ga-wb-border-strong);
+    --slg-lane: var(--ga-wb-border-2);
     --slg-accent: var(--ga-wb-accent);
     --slg-accent-text: var(--ga-wb-accent-text);
     --slg-on-accent: var(--ga-wb-on-accent);

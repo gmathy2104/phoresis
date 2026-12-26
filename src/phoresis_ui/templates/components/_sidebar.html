@@ -1,65 +1,44 @@
 {% load ui_icons %}
-<aside data-tour="all-pages" x-data="{ pinned: localStorage.getItem('phoresis_sidebar_pinned') === '1' }"
-       :class="pinned ? 'w-60' : 'w-[72px] hover:w-60'"
-       class="group sticky top-0 h-screen overflow-hidden border-r border-border bg-surface transition-[width] duration-200 ease-out">
-    <div class="flex h-15 items-center px-4">
-        <a href="{% url 'dashboard:home' %}" class="flex items-center gap-2 text-text">
-            {% icon "flask-conical" size=24 class_="text-accent-600" %}
-            <span class="origin-left whitespace-nowrap font-semibold text-base transition-opacity"
-                  :class="pinned ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'">
-                Phoresis
-            </span>
-        </a>
-    </div>
-
-    <nav class="px-2 py-2 space-y-1">
-        <a href="{% url 'dashboard:home' %}"
-           class="flex items-center gap-3 rounded-md px-3 py-2 text-sm text-text-muted hover:bg-surface-elevated hover:text-text transition-colors {% if request.resolver_match.namespace == 'dashboard' %}bg-accent-50 text-accent-700 font-medium{% endif %}">
-            <span class="transition-transform group-hover:scale-110">
-                {% icon "layout-dashboard" %}
-            </span>
-            <span class="whitespace-nowrap" :class="pinned ? '' : 'hidden group-hover:inline'">Dashboard</span>
-        </a>
-        <a href="{% url 'gel_analyzer:image_list' %}"
-           class="flex items-center gap-3 rounded-md px-3 py-2 text-sm text-text-muted hover:bg-surface-elevated hover:text-text transition-colors {% if request.resolver_match.url_name == 'image_list' %}bg-accent-50 text-accent-700 font-medium{% endif %}">
-            <span class="transition-transform group-hover:scale-110">
-                {% icon "image" %}
-            </span>
-            <span class="whitespace-nowrap" :class="pinned ? '' : 'hidden group-hover:inline'">Gel Images</span>
-        </a>
-        <a href="{% url 'gel_analyzer:analysis_list' %}"
-           class="flex items-center gap-3 rounded-md px-3 py-2 text-sm text-text-muted hover:bg-surface-elevated hover:text-text transition-colors {% if request.resolver_match.url_name == 'analysis_list' %}bg-accent-50 text-accent-700 font-medium{% endif %}">
-            <span class="transition-transform group-hover:scale-110">
-                {% icon "layers" %}
-            </span>
-            <span class="whitespace-nowrap" :class="pinned ? '' : 'hidden group-hover:inline'">Analyses</span>
-        </a>
-        <a href="{% url 'gel_analyzer:comparison_list' %}"
-           class="flex items-center gap-3 rounded-md px-3 py-2 text-sm text-text-muted hover:bg-surface-elevated hover:text-text transition-colors {% if request.resolver_match.url_name == 'comparison_list' %}bg-accent-50 text-accent-700 font-medium{% endif %}">
-            <span class="transition-transform group-hover:scale-110">
-                {% icon "grid-2x2" %}
-            </span>
-            <span class="whitespace-nowrap" :class="pinned ? '' : 'hidden group-hover:inline'">Comparisons</span>
-        </a>
-        <a href="{% url 'gel_analyzer:gel_dashboard' %}"
-           class="flex items-center gap-3 rounded-md px-3 py-2 text-sm text-text-muted hover:bg-surface-elevated hover:text-text transition-colors {% if request.resolver_match.url_name == 'gel_dashboard' %}bg-accent-50 text-accent-700 font-medium{% endif %}">
-            <span class="transition-transform group-hover:scale-110" style="display:grid;place-items:center;width:24px;height:24px;font-size:18px">
-                <i class="bi bi-bar-chart-line" aria-hidden="true"></i>
-            </span>
-            <span class="whitespace-nowrap" :class="pinned ? '' : 'hidden group-hover:inline'">Gel dashboard</span>
-        </a>
-        <a href="{% url 'guided_tours:index' %}"
-           class="flex items-center gap-3 rounded-md px-3 py-2 text-sm text-text-muted hover:bg-surface-elevated hover:text-text transition-colors {% if request.resolver_match.namespace == 'guided_tours' %}bg-accent-50 text-accent-700 font-medium{% endif %}">
-            <span class="transition-transform group-hover:scale-110" style="display:grid;place-items:center;width:24px;height:24px;font-size:18px">
-                <i class="bi bi-compass" aria-hidden="true"></i>
-            </span>
-            <span class="whitespace-nowrap" :class="pinned ? '' : 'hidden group-hover:inline'">Guided tours</span>
-        </a>
-    </nav>
-
-    <button class="absolute bottom-4 right-3 rounded-md p-1 text-text-muted hover:bg-surface-elevated"
-            @click="pinned = !pinned; localStorage.setItem('phoresis_sidebar_pinned', pinned ? '1' : '0')"
-            :title="pinned ? 'Unpin sidebar' : 'Pin sidebar'">
-        {% icon "chevron-left" %}
+<aside class="ui-sidebar" data-tour="all-pages"
+       x-data="{ open: false, pinned: safeLocalGet('phoresis_sidebar_pinned', '0') === '1' }"
+       :data-open="open" :data-pinned="pinned"
+       @click.outside="open = false"
+       @focusin.window="if (!$el.contains($event.target)) open = false"
+       @keydown.escape="if (open) { open = false; $refs.toggle.focus() }">
+    <button type="button" class="m-2 grid size-11 place-items-center rounded-lg hover:bg-surface-elevated lg:hidden"
+            x-ref="toggle" @click="open = !open" :aria-expanded="open"
+            aria-label="Main navigation" aria-controls="main-navigation">
+        <i class="bi bi-list text-2xl" aria-hidden="true"></i>
     </button>
+    <div id="main-navigation" class="ui-sidebar-panel">
+        <a href="{% url 'dashboard:home' %}" class="hidden h-15 shrink-0 items-center gap-3 px-6 font-semibold lg:flex">
+            {% icon "flask-conical" size=24 class_="text-accent-700" %}
+            <span>Phoresis</span>
+        </a>
+        <nav class="space-y-1 p-2" aria-label="Main">
+            <a href="{% url 'dashboard:home' %}" {% if request.resolver_match.view_name == 'dashboard:home' %}aria-current="page"{% endif %}>
+                {% icon "layout-dashboard" %}<span>Dashboard</span>
+            </a>
+            <a href="{% url 'gel_analyzer:image_list' %}" {% if request.resolver_match.url_name == 'image_list' %}aria-current="page"{% endif %}>
+                {% icon "image" %}<span>Gel Images</span>
+            </a>
+            <a href="{% url 'gel_analyzer:analysis_list' %}" {% if request.resolver_match.url_name == 'analysis_list' %}aria-current="page"{% endif %}>
+                {% icon "layers" %}<span>Analyses</span>
+            </a>
+            <a href="{% url 'gel_analyzer:comparison_list' %}" {% if request.resolver_match.url_name == 'comparison_list' %}aria-current="page"{% endif %}>
+                {% icon "grid-2x2" %}<span>Comparisons</span>
+            </a>
+            <a href="{% url 'gel_analyzer:gel_dashboard' %}" {% if request.resolver_match.url_name == 'gel_dashboard' %}aria-current="page"{% endif %}>
+                <i class="bi bi-bar-chart-line shrink-0" aria-hidden="true"></i><span>Gel dashboard</span>
+            </a>
+            <a href="{% url 'guided_tours:index' %}" {% if request.resolver_match.namespace == 'guided_tours' %}aria-current="page"{% endif %}>
+                <i class="bi bi-compass shrink-0" aria-hidden="true"></i><span>Guided tours</span>
+            </a>
+        </nav>
+        <button type="button" class="mx-3 mt-auto mb-4 hidden size-11 shrink-0 place-items-center self-end rounded-md text-text-muted hover:bg-surface-elevated lg:grid"
+                @click="pinned = !pinned; safeLocalSet('phoresis_sidebar_pinned', pinned ? '1' : '0')"
+                :title="pinned ? 'Unpin sidebar' : 'Pin sidebar'" :aria-pressed="pinned" aria-label="Pin sidebar">
+            <i class="bi text-xl" :class="pinned ? 'bi-chevron-left' : 'bi-chevron-right'" aria-hidden="true"></i>
+        </button>
+    </div>
 </aside>

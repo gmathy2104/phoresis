@@ -1,34 +1,34 @@
 {% load ui_icons ui_components gt_tags %}
-<header class="sticky top-0 z-10 flex h-15 items-center gap-4 border-b border-border bg-surface px-6">
-    <button x-data data-tour="all-search"
+<header class="sticky top-0 z-10 flex h-15 items-center gap-1 border-b border-border bg-surface pr-2 pl-15 sm:gap-4 sm:pr-6 lg:pl-6">
+    <button x-data data-tour="all-search" aria-label="Search"
             @click="$store.palette.show()"
-            class="flex items-center gap-2 rounded-md border border-border bg-surface-elevated px-3 py-1.5 text-sm text-text-muted hover:text-text">
+            class="flex h-10 items-center gap-2 rounded-md border border-border bg-surface-elevated px-2.5 sm:px-3 text-sm text-text-muted hover:text-text">
         {% icon "search" size=16 %}
-        <span>Search…</span>
-        <kbd class="ml-3 rounded border border-border bg-bg px-1.5 py-0.5 text-xs">Ctrl K</kbd>
+        <span class="hidden sm:inline">Search…</span>
+        <kbd class="ml-3 hidden whitespace-nowrap md:inline rounded border border-border bg-bg px-1.5 py-0.5 text-xs">Ctrl K</kbd>
     </button>
 
-    <div class="ml-auto flex items-center gap-2">
+    <div class="ml-auto flex items-center gap-1 sm:gap-2">
         {# The page's guided tour, when it has one (guided_tours): the compass. #}
         {% gt_launcher %}
         <!-- Theme toggle -->
-        <div class="flex rounded-md border border-border bg-surface-elevated p-0.5"
+        <div class="ui-theme-switch flex rounded-lg border border-border bg-surface-elevated p-0.5" role="group" aria-label="Theme"
              x-data
              :data-user-theme="$store.theme.user">
-            <button class="rounded p-1.5 hover:bg-surface" :class="$store.theme.user === 'light' && 'bg-surface'" @click="$store.theme.set('light')" aria-label="Light mode">
+            <button :aria-pressed="$store.theme.user === 'light'" @click="$store.theme.set('light')" aria-label="Light mode">
                 {% icon "sun" size=16 %}
             </button>
-            <button class="rounded p-1.5 hover:bg-surface" :class="$store.theme.user === 'auto'  && 'bg-surface'" @click="$store.theme.set('auto')"  aria-label="Auto">
+            <button :aria-pressed="$store.theme.user === 'auto'" @click="$store.theme.set('auto')"  aria-label="Auto">
                 {% icon "monitor" size=16 %}
             </button>
-            <button class="rounded p-1.5 hover:bg-surface" :class="$store.theme.user === 'dark'  && 'bg-surface'" @click="$store.theme.set('dark')"  aria-label="Dark mode">
+            <button :aria-pressed="$store.theme.user === 'dark'" @click="$store.theme.set('dark')"  aria-label="Dark mode">
                 {% icon "moon" size=16 %}
             </button>
         </div>
 
         {% if request.user.is_authenticated %}
-        <div x-data="{ open: false }" class="relative">
-            <button @click="open = !open" class="flex items-center gap-2 rounded-md p-1.5 hover:bg-surface-elevated">
+        <div x-data="{ open: false }" class="relative" @keydown.escape="open = false; $refs.account.focus()">
+            <button x-ref="account" @click="open = !open" :aria-expanded="open" aria-label="Account menu for {{ request.user }}" class="flex items-center gap-2 rounded-md p-1.5 hover:bg-surface-elevated">
                 {% if request.user.profile.avatar %}
                     <img src="{{ request.user.profile.avatar.url }}" alt="" class="h-7 w-7 rounded-full">
                 {% else %}
@@ -36,8 +36,8 @@
                         {{ request.user.username|first|upper }}
                     </span>
                 {% endif %}
-                <span class="text-sm">{{ request.user }}</span>
-                {% icon "chevron-down" size=14 %}
+                <span class="hidden max-w-40 truncate text-sm md:inline">{{ request.user }}</span>
+                {% icon "chevron-down" size=14 class_="max-md:hidden" %}
             </button>
             <div x-show="open" @click.outside="open = false" x-transition class="absolute right-0 mt-1 w-48 rounded-md border border-border bg-surface shadow-lg" x-cloak>
                 <a href="{% url 'accounts:profile' %}" class="flex items-center gap-2 px-3 py-2 text-sm hover:bg-surface-elevated">

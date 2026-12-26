@@ -33,7 +33,7 @@
     /* Text colors */
     --dm-text-primary: #e2e8f0;
     --dm-text-secondary: #94a3b8;
-    --dm-text-muted: #64748b;
+    --dm-text-muted: #a7b6c9;
 
     /* Border colors */
     --dm-border-color: #334155;
@@ -140,7 +140,7 @@
 
     --dm-text-primary: #0f172a;
     --dm-text-secondary: #475569;
-    --dm-text-muted: #64748b;
+    --dm-text-muted: #526379;
 
     --dm-border-color: #e2e8f0;
     --dm-border-light: #cbd5e1;
@@ -214,6 +214,7 @@
     display: flex;
     flex-direction: column;
     height: 100vh;
+    height: 100dvh;
     background-color: var(--dm-bg-dark);
     color: var(--dm-text-primary);
     font-family: 'Roboto', sans-serif;
@@ -937,7 +938,7 @@ body.dm-splitter-dragging-v * {
 }
 
 .dm-panel-btn.active {
-    background-color: var(--dm-primary);
+    background-color: var(--dm-primary-dark);
     color: white;
 }
 
@@ -1417,7 +1418,7 @@ body.dm-splitter-dragging-v * {
     border-radius: 3px;
     cursor: pointer;
     font-size: 0.8rem;
-    transition: all 0.15s ease;
+    transition: color 0.15s ease, background-color 0.15s ease;
 }
 
 .dm-mode-btn:hover {
@@ -1425,7 +1426,7 @@ body.dm-splitter-dragging-v * {
 }
 
 .dm-mode-btn.active {
-    background: var(--dm-primary);
+    background: var(--dm-primary-dark);
     color: white;
 }
 

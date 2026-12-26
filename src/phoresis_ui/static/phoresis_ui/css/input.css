@@ -1,37 +1,20 @@
 @config "../../../../../tailwind.config.js";
-@import "tailwindcss";
+@import "tailwindcss" source(none);
 @import "./tokens.css";
+@import "./reduced-motion.css";
 
-@theme {
-  --color-bg: var(--color-bg);
-  --color-surface: var(--color-surface);
-  --color-surface-elevated: var(--color-surface-elevated);
-  --color-border: var(--color-border);
-  --color-text: var(--color-text);
-  --color-text-muted: var(--color-text-muted);
+/* Alpine removes the attribute after evaluating x-show. */
+[x-cloak] { display: none !important; }
 
-  --color-accent-50: var(--color-accent-50);
-  --color-accent-500: var(--color-accent-500);
-  --color-accent-600: var(--color-accent-600);
-  --color-accent-700: var(--color-accent-700);
-
-  --color-band: var(--color-band);
-  --color-poi: var(--color-poi);
-  --color-mw-ref: var(--color-mw-ref);
-  --color-other: var(--color-other);
-
-  --color-success: var(--color-success);
-  --color-warning: var(--color-warning);
-  --color-danger: var(--color-danger);
-  --color-info: var(--color-info);
-
-  --font-sans: var(--font-sans);
-  --font-mono: var(--font-mono);
-
-  --radius-sm: var(--radius-sm);
-  --radius: var(--radius);
-  --radius-lg: var(--radius-lg);
-  --radius-xl: var(--radius-xl);
+/* Form outlines need more contrast than the dividers between cards. */
+:is(input, textarea, select, summary, .ui-dropzone).border-border:not(:focus-within) {
+  border-color: var(--color-control);
+}
+:is(input, textarea)::placeholder { color: var(--color-text-muted); }
+select.border-border { padding-right: 2rem; }
+:is(input, textarea, select).border-border:focus-visible {
+  outline: 2px solid var(--color-accent-500);
+  outline-offset: 2px;
 }
 
 @layer base {
@@ -49,6 +32,9 @@
     outline-offset: 2px;
   }
 
+  /* Keep focus visible above the sticky toolbar. */
+  html { scroll-padding-top: 4.5rem; }
+
   /* Light text-balance for headings */
   h1, h2, h3, h4 {
     text-wrap: balance;
@@ -56,6 +42,100 @@
 }
 
 @layer components {
+  /* The desktop rail expands over content. Only pinning resizes the page. */
+  .ui-sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 3.75rem;
+    height: 3.75rem;
+    z-index: 20;
+  }
+  .ui-sidebar-panel {
+    display: none;
+    flex-direction: column;
+    position: absolute;
+    top: 100%;
+    width: min(17rem, 100vw);
+    max-height: calc(100dvh - 3.75rem);
+    overflow: hidden auto;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: 0 0 var(--radius-lg) 0;
+    box-shadow: var(--shadow-lg);
+  }
+  .ui-sidebar[data-open="true"] .ui-sidebar-panel { display: flex; }
+  .ui-sidebar nav a {
+    display: flex;
+    align-items: center;
+    gap: 0.875rem;
+    padding: 0.75rem 1rem;
+    color: var(--color-text-muted);
+    font-size: 0.875rem;
+    border-radius: var(--radius);
+    white-space: nowrap;
+  }
+  .ui-sidebar nav a:hover { color: var(--color-text); background: var(--color-surface-elevated); }
+  .ui-sidebar nav a[aria-current] {
+    color: var(--color-accent-700);
+    background: var(--color-accent-50);
+    font-weight: 600;
+  }
+  .ui-sidebar nav .bi { width: 1.5rem; text-align: center; font-size: 1.125rem; }
+  .ui-sidebar-panel > a:focus-visible { outline-offset: -4px; }
+  @media (min-width: 64rem) {
+    .ui-sidebar {
+      position: sticky;
+      flex: none;
+      width: 4.5rem;
+      height: 100dvh;
+    }
+    .ui-sidebar[data-pinned="true"] { width: 15rem; }
+    .ui-sidebar-panel {
+      display: flex;
+      top: 0;
+      width: 100%;
+      height: 100%;
+      max-height: none;
+      border-width: 0 1px 0 0;
+      border-radius: 0;
+      box-shadow: none;
+      transition: width 180ms var(--ease-out);
+    }
+    .ui-sidebar-panel span { opacity: 0; }
+    .ui-sidebar:is(:hover, :focus-within, [data-pinned="true"]) .ui-sidebar-panel { width: 15rem; }
+    .ui-sidebar:is(:hover, :focus-within, [data-pinned="true"]) .ui-sidebar-panel span { opacity: 1; }
+    .ui-sidebar:not([data-pinned="true"]):is(:hover, :focus-within) .ui-sidebar-panel {
+      box-shadow: var(--shadow-lg);
+    }
+  }
+
+  .ui-theme-switch button {
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: var(--radius-sm);
+    color: var(--color-text-muted);
+  }
+  .ui-theme-switch button:hover { color: var(--color-text); }
+  .ui-theme-switch button[aria-pressed="true"] {
+    background: var(--color-surface);
+    color: var(--color-accent-700);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .ui-page-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+  .ui-page-header > :first-child { flex: 1 1 20rem; min-width: 0; }
+  .ui-page-header > :last-child { max-width: 100%; }
+  #main-content header, .ui-dropzone { overflow-wrap: anywhere; }
+
   /* Shimmer for skeleton loaders */
   .ui-shimmer {
     position: relative;
@@ -129,6 +209,10 @@
                 background-color 150ms var(--ease-out),
                 border-color 150ms var(--ease-out);
   }
+  .ui-dropzone:focus-within {
+    outline: 2px solid var(--color-accent-500);
+    outline-offset: 2px;
+  }
   .ui-dropzone[data-active="true"] {
     transform: scale(1.02);
     background-color: var(--color-accent-50);
@@ -164,37 +248,14 @@
   .ui-float > textarea:focus + label,
   .ui-float > textarea:not(:placeholder-shown) + label {
     transform: translateY(-0.4rem) scale(0.85);
-    color: var(--color-accent-600);
+    color: var(--color-accent-700);
   }
 }
 
-/* ============================================================================
- * Respect prefers-reduced-motion (a11y: WCAG 2.3.3)
- *
- * For users who set "Reduce motion" in their OS, neutralize decorative
- * animations and long transitions. The app still works exactly the same —
- * just without the ripple/shimmer/pulse/scale flourishes.
- *
- * Notes:
- * - Skeleton shimmer overlay hidden (pure decoration).
- * - Dropzone pulse replaced by a steady accent ring (still conveys "drop here").
- * - Ripple element hidden entirely.
- * - Theme toggle, modal scale-in, sidebar icon scale all collapse to
- *   instant via the universal selector below.
- * ========================================================================== */
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-  }
-
-  .ui-shimmer::after { display: none; }
+  .ui-shimmer::after, .ui-ripple { display: none; }
   .ui-dropzone[data-active="true"] {
+    transform: none;
     box-shadow: 0 0 0 4px rgb(from var(--color-accent-500) r g b / 0.3);
   }
-  .ui-ripple { display: none; }
 }

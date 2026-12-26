@@ -14,7 +14,7 @@
     <form method="post" enctype="multipart/form-data" class="space-y-4">
         {% csrf_token %}
         <div>
-            <label class="mb-1.5 block text-sm font-medium">File</label>
+            <label for="id_original_file" class="mb-1.5 block text-sm font-medium">File</label>
             {% comment %}
               Drop-zone notes:
               - `dragover` (which fires constantly while a file hovers) keeps
@@ -64,7 +64,7 @@
                 <div class="text-text-muted pointer-events-none">
                     {% icon "upload" size=32 class_="mx-auto mb-2" %}
                     <p class="text-sm" x-show="!fileName">
-                        Drop a gel image here or <span class="text-accent-600 underline">browse files</span>.
+                        Drop a gel image here or <span class="text-accent-700 underline">browse files</span>.
                     </p>
                     <p class="text-sm font-medium text-text" x-show="fileName" x-cloak>
                         <span x-text="fileName"></span>
@@ -80,7 +80,7 @@
         </div>
         {% for error in form.original_file.errors %}<p class="text-xs text-red-700">{{ error }}</p>{% endfor %}
         {% include 'gel_analyzer/images/_metadata_fields.html' %}
-        <div class="flex justify-end gap-2 pt-2" data-tour="up-submit">
+        <div class="flex flex-wrap justify-end gap-2 pt-2" data-tour="up-submit">
             {% url 'gel_analyzer:image_list' as image_list_url %}
             {% btn "Cancel" href=image_list_url variant="ghost" %}
             {% btn "Upload" type_="submit" variant="primary" icon="upload" %}

@@ -15,7 +15,7 @@
             {% icon "alert-triangle" size=18 %}
             <span>Confirm Deletion</span>
         </div>
-        <div class="px-6 py-6">
+        <div class="p-4 sm:p-6">
             <div class="text-center">
                 {% if gel_image.thumbnail %}
                     <img src="{{ gel_image.thumbnail.url }}" alt="{{ gel_image.original_filename }}"
@@ -25,7 +25,7 @@
                         {% icon "image" size=32 %}
                     </div>
                 {% endif %}
-                <h2 class="text-lg font-medium">{{ gel_image.original_filename }}</h2>
+                <h2 class="wrap-anywhere text-lg font-medium">{{ gel_image.original_filename }}</h2>
                 <p class="mt-1 text-sm text-text-muted">
                     {{ gel_image.get_gel_type_display }} · {{ gel_image.width }} × {{ gel_image.height }} px
                 </p>
@@ -40,10 +40,10 @@
                 {% endif %}
             </div>
 
-            <form method="post" class="mt-6 flex justify-between gap-2">
+            <form method="post" class="mt-6 flex flex-wrap justify-between gap-2">
                 {% csrf_token %}
                 {% url 'gel_analyzer:image_detail' pk=gel_image.id as image_detail_url %}
-                {% btn "Cancel" href=image_detail_url variant="secondary" icon="arrow-left" %}
+                {% btn "Cancel" href=image_detail_url variant="secondary" icon="chevron-left" %}
                 {% btn "Delete Image" type_="submit" variant="danger" icon="trash-2" %}
             </form>
         </div>

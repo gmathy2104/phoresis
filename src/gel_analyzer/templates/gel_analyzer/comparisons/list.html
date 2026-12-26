@@ -5,21 +5,21 @@
 
 {% block content %}
 <div class="space-y-6">
-    <header class="flex items-end justify-between gap-4">
+    <header class="ui-page-header">
         <div>
             <h1 class="text-2xl font-semibold">Sample Comparison</h1>
             <p class="mt-1 text-sm text-text-muted">Compare gel densitometry results across multiple samples or lanes.</p>
         </div>
         <div class="flex flex-shrink-0 gap-2">
             {% url 'gel_analyzer:sample_comparison' as sample_comparison_url %}
-            <span data-tour="cl-new">{% btn "Start New Comparison" href=sample_comparison_url icon="plus-circle" %}</span>
+            <span data-tour="cl-new">{% btn "Start New Comparison" href=sample_comparison_url icon="plus" %}</span>
         </div>
     </header>
 
     {# Feature highlights — compact info cards #}
-    <section class="grid gap-4 md:grid-cols-3">
+    <section class="grid gap-4 lg:grid-cols-3">
         <div class="rounded-lg border border-border bg-surface p-4">
-            <div class="flex items-start gap-3">
+            <div class="flex items-start gap-3 wrap-anywhere">
                 <div class="rounded-md bg-accent-50 p-2 text-accent-700">
                     {% icon "trending-up" size=20 %}
                 </div>
@@ -30,9 +30,9 @@
             </div>
         </div>
         <div class="rounded-lg border border-border bg-surface p-4">
-            <div class="flex items-start gap-3">
+            <div class="flex items-start gap-3 wrap-anywhere">
                 <div class="rounded-md bg-emerald-50 p-2 text-emerald-700">
-                    {% icon "columns" size=20 %}
+                    {% icon "layers" size=20 %}
                 </div>
                 <div>
                     <h3 class="text-sm font-medium">Side-by-Side Lanes</h3>
@@ -41,9 +41,9 @@
             </div>
         </div>
         <div class="rounded-lg border border-border bg-surface p-4">
-            <div class="flex items-start gap-3">
+            <div class="flex items-start gap-3 wrap-anywhere">
                 <div class="rounded-md bg-amber-50 p-2 text-amber-700">
-                    {% icon "table" size=20 %}
+                    {% icon "grid-2x2" size=20 %}
                 </div>
                 <div>
                     <h3 class="text-sm font-medium">Band Matching Table</h3>
@@ -55,13 +55,13 @@
 
     {# Saved comparisons #}
     <section class="rounded-lg border border-border bg-surface" data-tour="cl-saved">
-        <div class="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
             <h2 class="text-sm font-medium uppercase tracking-wide text-text-muted">Saved Comparisons</h2>
-            <input type="search" id="comparison-search" placeholder="Search…"
-                   class="rounded-md border border-border bg-bg px-3 py-1.5 text-sm">
+            <input type="search" id="comparison-search" aria-label="Search saved comparisons" placeholder="Search…"
+                   class="w-full rounded-md border border-border bg-bg px-3 sm:w-auto py-1.5 text-sm">
         </div>
         <div class="border-b border-border px-4 pt-3">
-            <nav class="flex gap-2" id="comparison-filter-tabs">
+            <nav class="flex gap-1 sm:gap-2" id="comparison-filter-tabs">
                 <button type="button" data-filter="mine"
                         class="rounded-t-md border-b-2 border-accent-600 px-3 py-2 text-sm font-medium text-accent-700">
                     My Comparisons
@@ -87,37 +87,39 @@
             <h2 class="text-sm font-medium uppercase tracking-wide text-text-muted">Recent Analyses with Densitometry</h2>
         </div>
         {% if recent_analyses %}
-            <table class="w-full text-sm">
-                <thead class="bg-surface-elevated text-left text-xs uppercase tracking-wide text-text-muted">
-                    <tr>
-                        <th class="px-4 py-3">Analysis</th>
-                        <th class="px-4 py-3">Gel Type</th>
-                        <th class="px-4 py-3">Lanes</th>
-                        <th class="px-4 py-3">Created</th>
-                        <th class="px-4 py-3 text-right">Actions</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-border">
-                    {% for analysis in recent_analyses %}
-                        <tr class="hover:bg-surface-elevated">
-                            <td class="px-4 py-3">
-                                <a href="{% url 'gel_analyzer:analysis_detail' pk=analysis.pk %}" class="font-medium hover:underline">
-                                    {{ analysis.name|default:"Unnamed Analysis" }}
-                                </a>
-                            </td>
-                            <td class="px-4 py-3">{% badge analysis.gel_type variant="muted" %}</td>
-                            <td class="px-4 py-3">{{ analysis.lanes.count }} lanes</td>
-                            <td class="px-4 py-3 text-text-muted">{{ analysis.created_at|date:"M d, Y H:i" }}</td>
-                            <td class="px-4 py-3 text-right">
-                                <a href="{% url 'gel_analyzer:sample_comparison' %}?lanes={% for lane in analysis.lanes.all %}{{ lane.pk }}{% if not forloop.last %}&lanes={% endif %}{% endfor %}"
-                                   class="inline-flex items-center gap-1 text-sm text-accent-600 hover:underline">
-                                    Compare lanes →
-                                </a>
-                            </td>
+            <div class="overflow-x-auto" tabindex="0" role="region" aria-label="Recent analyses">
+                <table class="w-full text-sm">
+                    <thead class="bg-surface-elevated text-left text-xs uppercase tracking-wide text-text-muted">
+                        <tr>
+                            <th class="px-4 py-3">Analysis</th>
+                            <th class="px-4 py-3">Gel Type</th>
+                            <th class="px-4 py-3">Lanes</th>
+                            <th class="px-4 py-3">Created</th>
+                            <th class="px-4 py-3 text-right">Actions</th>
                         </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+                    </thead>
+                    <tbody class="divide-y divide-border">
+                        {% for analysis in recent_analyses %}
+                            <tr class="hover:bg-surface-elevated">
+                                <td class="px-4 py-3">
+                                    <a href="{% url 'gel_analyzer:analysis_detail' pk=analysis.pk %}" class="inline-block max-w-44 wrap-anywhere font-medium hover:underline sm:max-w-xs">
+                                        {{ analysis.name|default:"Unnamed Analysis" }}
+                                    </a>
+                                </td>
+                                <td class="px-4 py-3">{% badge analysis.gel_type variant="muted" %}</td>
+                                <td class="px-4 py-3">{{ analysis.lanes.count }} lanes</td>
+                                <td class="px-4 py-3 text-text-muted">{{ analysis.created_at|date:"M d, Y H:i" }}</td>
+                                <td class="px-4 py-3 text-right">
+                                    <a href="{% url 'gel_analyzer:sample_comparison' %}?lanes={% for lane in analysis.lanes.all %}{{ lane.pk }}{% if not forloop.last %}&lanes={% endif %}{% endfor %}"
+                                       class="inline-flex items-center gap-1 text-sm text-accent-700 hover:underline">
+                                        Compare lanes →
+                                    </a>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
         {% else %}
             {% url 'gel_analyzer:analysis_list' as analysis_list_url %}
             {% empty_state "No analyses with densitometry yet" message="Run densitometry on an analysis to enable comparisons." icon="inbox" cta_label="View All Analyses" cta_href=analysis_list_url %}

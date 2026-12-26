@@ -1,10 +1,9 @@
 /* Gel workbench chrome (.ga-wb-*): the header, summary strip and badges shared by the densitometry page,
  * then the comparison page and the annotation editor (spec docs/superpowers/specs/2026-10-12-gel-modern-ui-design.md §3).
  *
- * Tokens: the Slate values of process_development/css/sample_detail.css and gel_analyzer/css/lane-strips.css, night
- * on :root, day under :root[data-theme="light"] (process_development/js/lib/dsh-theme.js; the page includes
- * process_development/includes/_theme_head.html). Custom properties survive `all: initial`, so a viz root inside the
- * page still reads them.
+ * The workbench defaults to night. workbench/_theme_head.html sets data-theme="light" on the root for day.
+ * Custom properties are inherited by the embedded views across their 'all: initial' reset.
+ * The tour reads these tokens directly through the fallbacks in guided_tours/css/gt-tours.css.
  *
  * The gel palette (I10) is the editor's (gel_viewer_standalone.css): POI violet, OTHER green, MW reference orange,
  * CALIBRATION red-400 in both modes; lanes SAMPLE blue, LADDER orange, CONTROL green, EMPTY grey dashed, DOT violet;
@@ -20,7 +19,8 @@
     --ga-wb-border-2: #475569;
     --ga-wb-accent: #3b82f6;
     --ga-wb-accent-text: #93c5fd;
-    --ga-wb-on-accent: #f1f5f9;
+    --ga-wb-action: #2563eb;
+    --ga-wb-on-accent: #ffffff;
     --ga-wb-accent-soft: rgba(59, 130, 246, 0.14);
     --ga-wb-text: #f1f5f9;
     --ga-wb-text-2: #e2e8f0;
@@ -99,35 +99,19 @@
     --ga-wb-z-clipping: #0284c7;
 }
 
-/* The guided tour's popover (guided_tours/static/guided_tours/css/gt-tours.css) is a child of <body> and reads
-   --gt-*, which fall back to the --pp-* these three pages do not define: mapped on the workbench tokens, it follows
-   night / day with them. html:root (0,1,1), not :root (0,1,0): the tour launcher loads gt-tours.css after this
-   sheet, and its own :root block would win a tie on source order. */
-html:root {
-    --gt-surface: var(--ga-wb-surface);
-    --gt-surface-2: var(--ga-wb-surface-2);
-    --gt-border: var(--ga-wb-border-2);
-    --gt-text: var(--ga-wb-text);
-    --gt-text-muted: var(--ga-wb-muted);
-    --gt-accent: var(--ga-wb-accent);
-    --gt-accent-text: var(--ga-wb-accent-text);
-    --gt-on-accent: var(--ga-wb-on-accent);
-    /* gt-tours.css picks these two by light-dark(), that is by the color-scheme, which these pages never set on the
-       page itself (the editor sets it per window): night by hand here, day below */
-    --gt-overlay: rgba(2, 6, 23, 0.72);
-    --gt-shadow-color: rgba(0, 0, 0, 0.45);
-}
-
-html:root[data-theme="light"] {
-    --gt-overlay: rgba(15, 23, 42, 0.52);
-    --gt-shadow-color: rgba(15, 23, 42, 0.22);
-}
-
 /* Units keep their case under uppercased labels (docs/handover/known-traps.md): µg/mL would read MG/ML, kDa KDA.
    .dsh-unit-text is what the `unit_text` filter emits; this page does not load dshub.css. */
 .ga-wb-unit-text,
 .dsh-unit-text {
     text-transform: none !important;
+}
+
+.ga-wb-bar :is(a, button, summary, select, input):focus-visible {
+    outline: 2px solid var(--ga-wb-accent-text);
+    outline-offset: 2px;
+}
+.ga-wb-bar .dsh-theme-toggle__btn:focus-visible {
+    outline-offset: -2px;
 }
 
 /* --- Header: identity row, command row ----------------------------------------------------------------------- */
@@ -237,12 +221,12 @@ html:root[data-theme="light"] {
     background: var(--ga-wb-hover);
 }
 .ga-wb-btn--primary {
-    background: var(--ga-wb-accent);
-    border-color: var(--ga-wb-accent);
+    background: var(--ga-wb-action);
+    border-color: var(--ga-wb-action);
     color: var(--ga-wb-on-accent);
 }
 .ga-wb-btn--primary:hover {
-    background: var(--ga-wb-accent);
+    background: var(--ga-wb-action);
     filter: brightness(0.92);
 }
 .ga-wb-btn:disabled,
@@ -677,7 +661,7 @@ body.ga-minimal {
     background: var(--ga-wb-hover);
 }
 .ga-wb-kinds button[aria-pressed="true"] {
-    background: var(--ga-wb-accent);
+    background: var(--ga-wb-action);
     color: var(--ga-wb-on-accent);
 }
 .ga-wb-kind-n {
@@ -709,7 +693,7 @@ body.ga-minimal {
 .ga-wb-other-kind {
     height: 22px;
     padding: 0 9px;
-    border: 1px dashed var(--ga-wb-border-strong, var(--ga-wb-border));
+    border: 1px dashed var(--ga-wb-border-2);
     border-radius: 11px;
     background: transparent;
     color: var(--ga-wb-text-2);

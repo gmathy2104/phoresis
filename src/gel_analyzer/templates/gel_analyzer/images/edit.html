@@ -14,7 +14,7 @@
     <form method="post" class="space-y-4">
         {% csrf_token %}
         {% include 'gel_analyzer/images/_metadata_fields.html' %}
-        <div class="flex justify-end gap-2 pt-2">
+        <div class="flex flex-wrap justify-end gap-2 pt-2">
             {% url 'gel_analyzer:image_detail' pk=gel_image.id as image_detail_url %}
             {% btn "Cancel" href=image_detail_url variant="ghost" %}
             {% btn "Save" type_="submit" variant="primary" icon="check" %}

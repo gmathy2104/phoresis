@@ -23,7 +23,7 @@ function safeLocalSet(key, value) {
 document.addEventListener("alpine:init", () => {
   // ---- theme ----
   Alpine.store("theme", {
-    user: safeLocalGet("phoresis_theme", "auto"),  // 'auto' | 'light' | 'dark'
+    user: document.documentElement.dataset.userTheme || "auto",
 
     init() {
       this.apply();
@@ -190,10 +190,6 @@ document.addEventListener("alpine:init", () => {
     },
   });
 });
-
-// Inline theme application happens in base.html before alpine:init -- guard
-// the same operation here too so that even if the inline script's localStorage
-// access was blocked, alpine:init does not throw.
 
 // Ctrl+K / Cmd+K opens the palette
 document.addEventListener("keydown", (e) => {

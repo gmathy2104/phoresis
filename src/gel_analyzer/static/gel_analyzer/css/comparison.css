@@ -531,36 +531,18 @@
 
 /* --- Axis Mode Toggle --- */
 
-.dm-mode-toggle {
-    display: flex;
-    gap: 2px;
-    background: var(--dm-shade-20);
-    border-radius: 4px;
-    padding: 2px;
-}
-
+/* Base size, shape and active state come from densitometry.css. */
 .dm-mode-btn {
-    background: none;
-    border: none;
-    color: var(--dm-fg-60);
-    padding: 4px 8px;
-    font-size: 0.75rem;
-    border-radius: 3px;
-    cursor: pointer;
-    transition: all 0.15s;
     display: flex;
     align-items: center;
     gap: 4px;
+    color: var(--dm-fg-60);
+    font-size: 0.75rem;
 }
 
-.dm-mode-btn:hover {
+.dm-mode-btn:not(.active):hover {
     color: var(--dm-fg-90);
-    background: var(--dm-wash-10);
-}
-
-.dm-mode-btn.active {
-    color: #fff;
-    background: var(--dm-primary);
+    background-color: var(--dm-wash-10);
 }
 
 
@@ -2265,6 +2247,10 @@
     .ga-cmp-app .dm-panel-header {
         flex-wrap: wrap;
         gap: 6px;
+    }
+    .ga-cmp-app .dm-ephero-controls {
+        flex-wrap: wrap;
+        max-width: 100%;
     }
     .ga-cmp-app .ga-wb-kinds {
         flex: 1 1 100%;

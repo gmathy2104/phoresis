@@ -17,7 +17,7 @@ for multi-line.)
          x-transition:enter="transition duration-200 ease-out"
          x-transition:enter-start="opacity-0 -translate-y-2"
          x-transition:enter-end="opacity-100 translate-y-0"
-         class="w-full max-w-2xl rounded-xl bg-surface shadow-xl ring-1 ring-border">
+         class="flex max-h-[85dvh] w-full min-w-0 max-w-2xl flex-col rounded-xl bg-surface shadow-xl ring-1 ring-border">
         <div class="flex items-center gap-3 border-b border-border px-4 py-3">
             {% icon "search" size=18 class_="text-text-muted" %}
             <input x-model="$store.palette.query"
@@ -27,7 +27,7 @@ for multi-line.)
                    @keydown.down.prevent="$store.palette.move(1)"
                    @keydown.up.prevent="$store.palette.move(-1)"
                    @keydown.enter.prevent="$store.palette.activate()"
-                   class="w-full border-0 bg-transparent p-0 text-sm focus:outline-none focus:ring-0"
+                   aria-label="Search" class="w-full min-w-0 border-0 bg-transparent p-0 text-sm focus:outline-none focus:ring-0"
                    placeholder="Search pages, analyses, comparisons, gel images…">
             <span x-show="$store.palette.loading" class="text-xs text-text-muted">searching…</span>
             <kbd class="rounded border border-border bg-bg px-1.5 py-0.5 text-xs text-text-muted">ESC</kbd>
@@ -51,13 +51,13 @@ for multi-line.)
                 </li>
             </template>
             <li x-show="$store.palette.results.length === 0 && !$store.palette.loading"
-                class="px-3 py-6 text-center text-sm text-text-muted">
+                class="wrap-anywhere px-3 py-6 text-center text-sm text-text-muted">
                 <span x-show="$store.palette.query === ''">Start typing to search…</span>
                 <span x-show="$store.palette.query !== ''">No results for "<span x-text="$store.palette.query"></span>"</span>
             </li>
         </ul>
 
-        <div class="flex items-center justify-end gap-3 border-t border-border px-4 py-2 text-xs text-text-muted">
+        <div class="hidden items-center justify-end gap-3 border-t border-border px-4 py-2 text-xs text-text-muted sm:flex">
             <span><kbd class="rounded border border-border bg-bg px-1 py-0.5">↑↓</kbd> navigate</span>
             <span><kbd class="rounded border border-border bg-bg px-1 py-0.5">Enter</kbd> open</span>
             <span><kbd class="rounded border border-border bg-bg px-1 py-0.5">Esc</kbd> close</span>

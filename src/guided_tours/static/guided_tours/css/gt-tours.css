@@ -11,8 +11,8 @@
   --gt-border: var(--ga-wb-border-2, var(--color-border, #d5dbe3));
   --gt-text: var(--ga-wb-text, var(--color-text, #1f2937));
   --gt-text-muted: var(--ga-wb-muted, var(--color-text-muted, #5b6574));
-  --gt-accent: var(--ga-wb-accent, var(--color-accent-600, #2563eb));
-  --gt-accent-text: var(--ga-wb-accent-text, var(--color-accent-600, #2563eb));
+  --gt-accent: var(--ga-wb-action, var(--color-accent-600, #2563eb));
+  --gt-accent-text: var(--ga-wb-accent-text, var(--color-accent-700, #1d4ed8));
   --gt-on-accent: var(--ga-wb-on-accent, #ffffff);
   /* a page with no data-theme is a workbench page at night; the application pages always carry light or dark */
   --gt-overlay: rgba(2, 6, 23, 0.72);
@@ -34,7 +34,7 @@
   box-shadow: 0 16px 44px var(--gt-shadow-color);
   padding: 16px 16px 14px;
   min-width: 280px;
-  max-width: 360px;
+  max-width: min(360px, calc(100vw - 24px));
 }
 .gt-popover .driver-popover-title {
   font-size: 15px;
@@ -113,7 +113,7 @@
   border-color: var(--gt-accent);
 }
 .gt-popover .driver-popover-next-btn:hover,
-.gt-popover .driver-popover-done-btn:hover { background: var(--gt-accent); filter: brightness(1.08); }
+.gt-popover .driver-popover-done-btn:hover { background: var(--gt-accent); filter: brightness(0.92); }
 .gt-popover .driver-popover-footer-btn:focus-visible {
   outline: 2px solid var(--gt-accent);
   outline-offset: 2px;
