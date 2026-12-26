@@ -41,8 +41,6 @@
     const CalibrationPanel = global.GelViewer.CalibrationPanel;
     // Electropherogram Panel (D3.js)
     const ElectropherogramPanel = global.GelViewer.ElectropherogramPanel;
-    // Phase 3: MobileSAM Polygon Refinement
-    const SAMDecoderEngine = global.GelViewer.SAMDecoderEngine;
     // Confirmation dialogs
     const ConfirmationManager = global.GelViewer.ConfirmationManager;
     // A ladder's MW values from a template: the lane form's Apply and the Band editor's
@@ -130,9 +128,6 @@
             this._batchSaving = false;
             // Teacher Panel (band detection calibration)
             this.teacherPanel = null;
-
-            // Phase 3: MobileSAM Polygon Refinement
-            this.samDecoderEngine = null;
 
             // Confirmation dialogs
             this.confirmationManager = null;
@@ -406,7 +401,13 @@
                 onUpdateLane: (id, data) => this._updateLane(id, data),
                 // Lane Type from the menu: the form's path too (calibration points, ladder template). The menu reads
                 // onSetLaneType from `handlers` only; without it, it wrote the type through onUpdateLane.
-                handlers: { onSetLaneType: (id, type) => this.propertiesPanel.changeLaneType(id, type, null) },
+                handlers: {
+                    onSetLaneType: (id, type) => this.propertiesPanel.changeLaneType(id, type, null),
+                    onRefineOutline: (id) => {
+                        this.outlineTool ??= new global.GelViewer.OutlineTool(this);
+                        this.outlineTool.open(id);
+                    },
+                },
                 onUpdateBand: (id, data) => this._updateBand(id, data),
                 onSyncBandLocal: (id, data) => this._syncBandLocally(id, data),
                 onStartResize: (id) => this._startLaneResize(id),
@@ -3129,152 +3130,6 @@
         }
 
         // =====================================================================
-        // MobileSAM Polygon Refinement
-        // =====================================================================
-
-        /**
-         * Initialize the SAM decoder engine (lazy).
-         * @returns {Promise<void>}
-         */
-        async initSAMDecoder() {
-            if (this.samDecoderEngine && this.samDecoderEngine.isInitialized) {
-                return;
-            }
-
-            if (!SAMDecoderEngine) {
-                console.warn('SAMDecoderEngine not available');
-                return;
-            }
-
-            this._showLoading('Loading SAM model...');
-
-            try {
-                this.samDecoderEngine = new SAMDecoderEngine({
-                    eventBus: this.eventBus,
-                    analysisId: this.analysisId,
-                    useQuantized: true,  // Use quantized model by default
-                });
-
-                await this.samDecoderEngine.initialize();
-                console.log('SAM decoder initialized');
-
-                this._hideLoading();
-
-            } catch (error) {
-                this._hideLoading();
-                console.error('Failed to initialize SAM decoder:', error);
-                throw error;
-            }
-        }
-
-        /**
-         * Refine a single band's polygon using MobileSAM.
-         * @param {string} bandId - Band identifier
-         * @returns {Promise<Array>} Refined polygon points
-         */
-        async refineBandPolygon(bandId) {
-            // Initialize SAM if not already
-            await this.initSAMDecoder();
-
-            // Get band data
-            const band = this.stateManager.getBand(bandId);
-            if (!band) {
-                throw new Error(`Band ${bandId} not found`);
-            }
-
-            // Get bounding box from band
-            const bbox = this._getBandBBox(band);
-
-            try {
-                this._showLoading('Refining polygon...');
-
-                // Run SAM refinement
-                const polygon = await this.samDecoderEngine.refineBand(bandId, bbox);
-
-                this._hideLoading();
-
-                // Update band polygon
-                if (polygon && polygon.length > 2) {
-                    band.polygon = polygon;
-                    this.stateManager.setBand(bandId, band);
-                    this.stateManager.trackBandUpdate(bandId, { polygon });
-                    this.renderer.renderBand(band);
-                    this.eventBus.emit(Events.BAND_UPDATED, band);
-                }
-
-                return polygon;
-
-            } catch (error) {
-                this._hideLoading();
-                console.error('Failed to refine band polygon:', error);
-                throw error;
-            }
-        }
-
-        /**
-         * Refine polygons for multiple bands using MobileSAM.
-         * @param {Array<string>} bandIds - Array of band IDs to refine
-         * @returns {Promise<Object>} Results with success/failure counts
-         */
-        async refineBandPolygonsBatch(bandIds) {
-            // Initialize SAM if not already
-            await this.initSAMDecoder();
-
-            // Prepare band data
-            const bands = bandIds
-                .map(id => {
-                    const band = this.stateManager.getBand(id);
-                    if (!band) return null;
-                    return {
-                        bandId: id,
-                        bbox: this._getBandBBox(band),
-                    };
-                })
-                .filter(b => b !== null);
-
-            if (bands.length === 0) {
-                return { success: 0, failed: 0 };
-            }
-
-            try {
-                this._showLoading(`Refining ${bands.length} bands...`);
-
-                // Run batch refinement
-                const results = await this.samDecoderEngine.refineBandsBatch(bands);
-
-                this._hideLoading();
-
-                // Update bands with refined polygons
-                let success = 0;
-                let failed = 0;
-
-                for (const result of results) {
-                    if (result.success && result.polygon && result.polygon.length > 2) {
-                        const band = this.stateManager.getBand(result.bandId);
-                        if (band) {
-                            band.polygon = result.polygon;
-                            this.stateManager.setBand(result.bandId, band);
-                            this.stateManager.trackBandUpdate(result.bandId, { polygon: result.polygon });
-                            this.renderer.renderBand(band);
-                            success++;
-                        }
-                    } else {
-                        failed++;
-                    }
-                }
-
-                this._showMessage(`Refined ${success} band${success !== 1 ? 's' : ''}`);
-
-                return { success, failed, results };
-
-            } catch (error) {
-                this._hideLoading();
-                console.error('Failed to refine band polygons:', error);
-                throw error;
-            }
-        }
-
-        // =====================================================================
         // Image Crop
         // =====================================================================
 
@@ -3494,39 +3349,6 @@
             }
         }
 
-        /**
-         * Get bounding box for a band.
-         * @param {Object} band - Band object
-         * @returns {Array<number>} [x, y, width, height]
-         */
-        _getBandBBox(band) {
-            if (band.polygon && band.polygon.length >= 3) {
-                // Calculate bbox from polygon
-                const xs = band.polygon.map(p => p[0]);
-                const ys = band.polygon.map(p => p[1]);
-                const minX = Math.min(...xs);
-                const minY = Math.min(...ys);
-                const maxX = Math.max(...xs);
-                const maxY = Math.max(...ys);
-                return [minX, minY, maxX - minX, maxY - minY];
-            }
-
-            // Use stored bbox
-            return [
-                band.bbox_x || band.x || 0,
-                band.bbox_y || band.y || 0,
-                band.bbox_width || band.width || 50,
-                band.bbox_height || band.height || 20,
-            ];
-        }
-
-        /**
-         * Check if SAM decoder is available and ready.
-         * @returns {boolean}
-         */
-        isSAMReady() {
-            return this.samDecoderEngine && this.samDecoderEngine.isReady();
-        }
     }
 
     // Export to global

@@ -185,7 +185,7 @@ async function pollJob(jobId) {
 
 Backend endpoint: `POST /api/analyses/<uuid>/densitometry/export/`, answered in the request (the page sends `async: false`). It reads the SAVED densitometry -- `DensitometryResult`, `LaneDensitometrySummary`, the last completed `DensitometryJob.params` -- and measures nothing: `services/densitometry/export.py::export_saved_csv`, the one function the endpoint and `export_densitometry_csv_task` call. No saved densitometry answers 409 `detail` "Run the densitometry first: ...", which `DensitometryApiClient.exportCSV` throws for the page's *Export failed* message.
 
-The blocks, the columns and their order: the user guide, `gel_analyzer/docs/user/06-densitometry.md` -> *CSV export* (Lane Summary and Band Details tables). Column order and names do not change: Excel pivots and lab notebooks read them by position.
+See the [CSV writer](../../../../services/densitometry/export.py) for the exported blocks, columns and order.
 
 ## MDB5-free constraint (CRITICAL)
 
@@ -541,9 +541,9 @@ These are also used by the Sample Comparison module for consistent electropherog
 
 ## References
 
-- Backend deep-dive: [`gel_analyzer/docs/architecture/densitometry.md`](../../../../docs/architecture/densitometry.md)
-- Quantification deep-dive: [`gel_analyzer/docs/architecture/quantification.md`](../../../../docs/architecture/quantification.md)
-- User guide: [`gel_analyzer/docs/user/06-densitometry.md`](../../../../docs/user/06-densitometry.md)
+- [Densitometry service](../../../../services/densitometry/service.py)
+- [Quantification](../../../../docs/README.md#quantification)
+- [Analyzer guide](../../../../docs/README.md)
 - Models: `gel_analyzer/models/densitometry.py`
 - Celery task: `gel_analyzer/tasks.py::run_densitometry_task`
 - Shared D3 utilities: `gel_analyzer/static/gel_analyzer/js/shared/chromatogram-utils.js`, `mw-utils.js`

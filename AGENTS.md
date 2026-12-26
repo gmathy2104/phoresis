@@ -79,16 +79,14 @@ access inside `alpine:init` aborts the whole listener and breaks every
 
 ## 4. Git LFS for ML models
 
-`src/gel_analyzer/static/gel_analyzer/ml/sam/{mobile_sam.pt,
-mobilesam_decoder*.onnx}` and `src/gel_analyzer/static/gel_analyzer/ml/
-gel_analysis.onnx` are tracked via Git LFS (see `.gitattributes`). A
-`git clone` on a host without git-lfs installed returns ~134-byte
-**pointer files** instead of the real ~40 MB binaries. The web container
-boots fine (the SAM services are lazy-loaded) but the worker silently
-fails the moment a band-detection task runs, deep inside onnxruntime
-with a confusing "not a valid model" error.
+The browser models under `src/gel_analyzer/static/gel_analyzer/ml/`
+(`gel_analysis.onnx`, the versioned band model, `sam2/sam2.1_t_encoder.onnx`
+and `sam2/sam2.1_t_decoder.onnx`) and the ONNX Runtime Web `.wasm` binary
+are tracked via Git LFS (see `.gitattributes`). A clone without Git LFS can
+leave tiny pointer files. Django may start normally while a browser worker
+fails when the user requests that model. See [docs/MODELS.md](docs/MODELS.md).
 
-`install.ps1` has a guard that detects pointer-sized SAM model files and
+`install.ps1` has a guard that detects missing or pointer-sized browser assets and
 runs `git lfs install --local` + `git lfs pull` automatically (and
 installs git-lfs via winget if missing). Don't remove that guard.
 

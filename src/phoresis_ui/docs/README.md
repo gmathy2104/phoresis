@@ -5,7 +5,7 @@ The Phoresis design system — Tailwind CSS 4, design tokens, component template
 ## Purpose
 
 - CSS-variable-driven design tokens (`tokens.css`) consumed by Tailwind 4 via `@theme`.
-- 9 component templatetags (`btn`, `card`, `badge`, `kpi`, `modal_chrome`, `confirm`, `toast_container`, `empty_state`, `skeleton`).
+- Component templatetags (`btn`, `card`, `badge`, `kpi`, `modal_chrome`, `confirm`, `toast_container`, `empty_state`, `skeleton`).
 - Icon system: Lucide sprite (~50 curated icons) + 8 custom Phoresis SVGs (gel, ladder, blot, electrophoresis, densitometry, lane, band, peak).
 - Layout chrome: `app_base.html`, `_sidebar.html`, `_topbar.html`, `_command_palette.html`.
 - Alpine stores: `theme`, `toast`, `modal`, `palette`.
@@ -79,7 +79,7 @@ Page templates that need the sidebar/topbar chrome should `{% extends 'component
 ## Build
 
 ```bash
-npm install
+npm ci
 npm run build:css       # produces output.css
 npm run watch:css       # dev watch mode
 ```
@@ -89,4 +89,4 @@ npm run watch:css       # dev watch mode
 1. Add the templatetag in `ui_components.py`.
 2. Create the partial in `templates/components/_<name>.html` (only if it needs Django template features).
 3. Add a test in `tests/test_components.py`.
-4. Document in `docs/DESIGN.md` component catalogue (Phase 7 Task 5).
+4. Document in the [component catalogue](../../../docs/DESIGN.md#3-components-catalogue) and run the [browser checks](../../../docs/DESIGN.md#11-browser-checks).

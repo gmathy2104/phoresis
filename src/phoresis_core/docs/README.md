@@ -12,7 +12,7 @@ Owns:
 - Healthcheck endpoints (`healthz.py`).
 - DRF Spectacular schema view (`api_schema.py`).
 
-This is a *library* app — no user-facing views.
+This package also supplies [health probes](../../../docs/DEPLOYMENT.md#health-and-logs), error pages, search and [tiered media access](../media_tiers.py).
 
 ## Public surface
 
@@ -23,7 +23,7 @@ This is a *library* app — no user-facing views.
 ### Celery
 - `from phoresis_core.celery_utils import robust_task`
 - `@robust_task(soft_time_limit=300, time_limit=360)` — wraps `@shared_task(bind=True, base=RobustTask)`.
-- `STALE_TASK_REGISTRY` — populated by gel_analyzer in Phase 2.
+- `STALE_TASK_REGISTRY` describes the states used for stale task recovery.
 
 ### Error handling
 - `ExceptionContextMiddleware` — auto-installed in `MIDDLEWARE`.
@@ -39,7 +39,7 @@ This is a *library* app — no user-facing views.
 - `autodiscover_nav_modules()` runs in `PhoresisCoreConfig.ready()`.
 
 ### Health
-- `GET /healthz/` — composite (DB + Redis + Celery).
+- `GET /healthz/` — 503 on DB or Redis failure, 200 with `degraded` when only Celery is missing. Archive state is informational.
 - `GET /healthz/celery/` — worker-only.
 - `GET /healthz/live/` — process liveness (no I/O).
 

@@ -231,8 +231,8 @@ links into the pages and the sign-out are for a signed-in account alone (`signed
         <div class="wel-tile wel-tile--detect">
           <span class="wel-tile-icon">{% icon "band" size=20 %}</span>
           <h3>Band detection</h3>
-          <p>A model for the lanes, a model for the bands, run in your browser; MobileSAM tightens an outline. Nothing is saved until you accept it.</p>
-          <div class="wel-tags" aria-hidden="true"><span>Lane model</span><span>Band model</span><span>MobileSAM</span><span>ONNX Runtime</span></div>
+          <p>Detect lanes and bands in your browser. Preview a new outline with SAM 2.1 and choose whether to keep it.</p>
+          <div class="wel-tags" aria-hidden="true"><span>Lane model</span><span>Band model</span><span>SAM 2.1</span><span>ONNX Runtime</span></div>
         </div>
 
         {% if signed_in %}<a class="wel-tile wel-tile--densito" href="{% url 'gel_analyzer:analysis_list' %}">{% else %}<div class="wel-tile wel-tile--densito">{% endif %}

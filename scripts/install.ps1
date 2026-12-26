@@ -72,23 +72,27 @@ if (-not ($os.Caption -match "Windows 1[01]")) {
 Write-Ok "$($os.Caption)"
 
 # --- 0b. Git LFS (ML models) ---
-# The SAM band-detection models (mobilesam_decoder.onnx, mobile_sam.pt, ...)
-# live in src/gel_analyzer/static/gel_analyzer/ml/sam/ and are tracked via
-# Git LFS. A `git clone` on a host without git-lfs gets ~134-byte pointer
-# files instead of the real ~40 MB binaries -- and the worker silently
-# crashes on the first band-detection task with a FileNotFoundError or
-# "not a valid model" deep in onnxruntime.
-#
-# Detect this and run `git lfs install` + `git lfs pull` automatically.
-Write-Step "Git LFS (ML model binaries)"
-$samModel = Join-Path $Script:RepoRoot 'src\gel_analyzer\static\gel_analyzer\ml\sam\mobile_sam.pt'
-if (-not (Test-Path $samModel)) {
-    Write-Err "Expected ML model not found at $samModel -- is this a Phoresis clone?"
-    exit 1
+# ONNX models and the browser runtime are Git LFS objects. A pointer is only ~130 bytes.
+Write-Step "Git LFS (browser models and runtime)"
+$assetRoot = Join-Path $Script:RepoRoot 'src\gel_analyzer\static\gel_analyzer'
+$requiredAssets = @(
+    'ml\gel_analysis.onnx',
+    'ml\bands_2026-10-23.onnx',
+    'ml\sam2\sam2.1_t_encoder.onnx',
+    'ml\sam2\sam2.1_t_decoder.onnx',
+    'js\vendor\onnxruntime\ort-wasm-simd-threaded.jsep.wasm'
+)
+function Get-IncompletePhoresisAssets {
+    foreach ($asset in $requiredAssets) {
+        $path = Join-Path $assetRoot $asset
+        if (-not (Test-Path -LiteralPath $path -PathType Leaf) -or (Get-Item -LiteralPath $path).Length -lt 1MB) {
+            $asset
+        }
+    }
 }
-$samSize = (Get-Item $samModel).Length
-if ($samSize -lt 1MB) {
-    Write-Sub "ML models look like LFS pointer files (mobile_sam.pt is $samSize bytes -- expected >40 MB)"
+$missingAssets = @(Get-IncompletePhoresisAssets)
+if ($missingAssets.Count -gt 0) {
+    Write-Sub "Fetching incomplete files: $($missingAssets -join ', ')"
     $gitLfs = Get-Command 'git-lfs' -ErrorAction SilentlyContinue
     if (-not $gitLfs) {
         # Try git lfs subcommand (older installs expose it that way)
@@ -119,15 +123,13 @@ if ($samSize -lt 1MB) {
         }
     } finally { Pop-Location }
 
-    $samSize = (Get-Item $samModel).Length
-    if ($samSize -lt 1MB) {
-        Write-Err "After git lfs pull, mobile_sam.pt is still only $samSize bytes. LFS objects might not be available on the remote."
+    $missingAssets = @(Get-IncompletePhoresisAssets)
+    if ($missingAssets.Count -gt 0) {
+        Write-Err "Still missing after git lfs pull: $($missingAssets -join ', '). Check Git LFS access and retry."
         exit 1
     }
-    Write-Ok "ML models pulled via LFS (mobile_sam.pt: $([math]::Round($samSize/1MB,1)) MB)"
-} else {
-    Write-Ok "ML models present ($([math]::Round($samSize/1MB,1)) MB sample)"
 }
+Write-Ok "Browser models and runtime present"
 
 # --- 1. Docker Desktop ---
 Write-Step "Docker Desktop"

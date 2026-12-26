@@ -30,7 +30,6 @@ from gel_analyzer.views import (
     api_band_model_preview,
     api_band_model_save,
     api_band_split,
-    api_bands_bulk_update_polygons,
     api_bulk_delete_bands,
     api_bulk_delete_lanes,
     api_bulk_lanes,
@@ -72,7 +71,6 @@ from gel_analyzer.views import (
     api_readout_reference,
     api_run_densitometry,
     api_run_densitometry_async,
-    api_sam_embeddings,
     api_saved_comparison_detail,
     api_saved_comparisons,
     api_studio_auto_assign,
@@ -162,9 +160,6 @@ urlpatterns = [
     ),
     path("api/analyses/<uuid:pk>/multi-calibration/", api_analysis_multi_calibration, name="api_multi_calibration"),
     path("api/bands/<uuid:pk>/estimate-mw/", api_band_estimate_mw, name="api_band_estimate_mw"),
-    # SAM Embeddings API
-    path("api/analyses/<uuid:pk>/sam-embeddings/", api_sam_embeddings, name="api_sam_embeddings"),
-    path("api/bands/bulk-update-polygons/", api_bands_bulk_update_polygons, name="api_bands_bulk_update_polygons"),
     # Admin Training Views (staff only)
     path("admin/templates/training/", template_training_list_view, name="admin_template_training_list"),
     path("admin/templates/<uuid:pk>/calibrate/", template_calibration_view, name="admin_template_calibration"),

@@ -3,7 +3,6 @@ GelAnalyzer services package.
 
 Services:
 - GelFileHandler: File format detection and conversion
-- MobileSAMEncoderService: SAM encoder for band polygon refinement
 - TemplateLearningService: Learn Rf patterns from calibrations
 - DensitometryService: Quantitative band analysis
 - GelAnalysisReportBuilder: Word report generation
@@ -18,7 +17,6 @@ from .densitometry import (
     PurityCalculator,
 )
 from .file_handler import GelFileHandler
-from .sam import MobileSAMDecoderService, MobileSAMEncoderService
 from .scn_parser import SCNParseError, SCNParser
 from .studio import StudioService
 from .template_learning import TemplateLearningService
@@ -39,9 +37,6 @@ __all__ = [
     "PeakIntegrator",
     "DensitometryNormalizer",
     "PurityCalculator",
-    # SAM
-    "MobileSAMEncoderService",
-    "MobileSAMDecoderService",
     # Template learning
     "TemplateLearningService",
     # Studio

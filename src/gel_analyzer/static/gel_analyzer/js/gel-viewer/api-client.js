@@ -39,7 +39,7 @@
     const WRITES = [
         'createLane', 'updateLane', 'patchLaneV1', 'deleteLane', 'createLanesBulk', 'updateLanesBulk',
         'deleteLanesBulk', 'deleteAllLanes', 'deleteAllBands', 'createBand', 'updateBand', 'patchBand', 'deleteBand',
-        'splitBand', 'updateBandPolygonsBulk', 'setReadoutReferenceLane', 'applyCalibration', 'applyMultiCalibration',
+        'splitBand', 'setReadoutReferenceLane', 'applyCalibration', 'applyMultiCalibration',
         'applyLadderTemplate', 'detectAndSaveBands', 'detectBandsCV2Save', 'cropImage',
     ];
 
@@ -689,36 +689,6 @@
                 throw error;
             }
         }
-
-        /**
-         * Bulk update band polygons after SAM refinement.
-         * @param {Array<Object>} updates - Array of {band_id, polygon}
-         * @returns {Promise<Object>} Result with updated/failed counts
-         */
-        async updateBandPolygonsBulk(updates) {
-            try {
-                const response = await this._request('/api/bands/bulk-update-polygons/', {
-                    method: 'PUT',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRFToken': this.csrfToken,
-                    },
-                    body: JSON.stringify({ updates }),
-                });
-
-                if (!response.ok) {
-                    const error = await response.json();
-                    throw new Error(error.error || 'Failed to update band polygons');
-                }
-
-                return await response.json();
-
-            } catch (error) {
-                console.error('Server error updating band polygons:', error);
-                throw error;
-            }
-        }
-
 
         // =====================================================================
         // YOLO Results API
