@@ -9045,11 +9045,12 @@ button.gv-sample-item:focus-visible {
     }
 }
 
-/* SVG preview bands: dashed, not saved yet */
+/* Let the image show through each proposal. Saved bands keep their type colours. */
 .gv-bm-preview-band {
-    fill: var(--ga-wb-accent-text);
+    fill: none;
     stroke: var(--ga-wb-accent-text);
-    stroke-width: 1.5;
+    stroke-width: 1.5px;
+    vector-effect: non-scaling-stroke;
     stroke-dasharray: 4 2;
     pointer-events: none;
 }
