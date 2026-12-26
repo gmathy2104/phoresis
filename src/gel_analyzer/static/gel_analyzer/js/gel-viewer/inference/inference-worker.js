@@ -11,23 +11,8 @@
  * @requires ONNX Runtime Web (vendored: js/vendor/onnxruntime/)
  */
 
-// ONNX Runtime Web, vendored (js/vendor/onnxruntime/, no CDN: AGENTS.md §1). Found relative to this worker's
-// own URL, so it works whatever prefix the static files are served under.
-const ORT_BASE = new URL('../../vendor/onnxruntime/', self.location.href).href;
-importScripts(`${ORT_BASE}ort.min.js`);
-
-// The WebAssembly files sit beside ort.min.js.
-ort.env.wasm.wasmPaths = ORT_BASE;
-
-// Disable multi-threading to avoid crossOriginIsolated requirement
-ort.env.wasm.numThreads = 1;
-
-// Enable verbose logging for debugging
-ort.env.debug = true;
-ort.env.logLevel = 'verbose';
-
 // Worker state
-let session = null;
+let model = null;
 let isModelLoaded = false;
 let isCancelled = false;
 
@@ -94,53 +79,26 @@ self.onmessage = async function(event) {
 /**
  * Load ONNX model into inference session.
  */
-async function loadModel({ modelUrl }) {
+async function loadModel({ modelUrl, gpuModelUrl, backend }) {
     try {
-        reportProgress('loading', 0, 'Initializing ONNX Runtime...');
-
-        // Set ONNX Runtime execution providers
-        // WebAssembly is most compatible, WebGL can be faster but less reliable
-        const options = {
-            executionProviders: ['wasm'],
-            graphOptimizationLevel: 'all',
-        };
-
-        reportProgress('loading', 20, 'Fetching model...');
-
-        // Fetch the model file
-        const response = await fetch(modelUrl);
-        if (!response.ok) {
-            throw new Error(`Failed to fetch model: ${response.status} ${response.statusText}`);
-        }
-
-        reportProgress('loading', 50, 'Loading model...');
-
-        const modelBuffer = await response.arrayBuffer();
-        console.log('InferenceWorker: Model buffer size:', modelBuffer.byteLength, 'bytes');
-
-        // Verify this is an ONNX file (magic bytes: 0x08 for protobuf or ONNX header)
-        const headerView = new Uint8Array(modelBuffer.slice(0, 20));
-        console.log('InferenceWorker: Model header bytes:', Array.from(headerView).map(b => b.toString(16).padStart(2, '0')).join(' '));
-
-        reportProgress('loading', 70, 'Creating inference session...');
-
-        // Create inference session
-        session = await ort.InferenceSession.create(modelBuffer, options);
+        model = await BrowserModel.load(async (device) => {
+            reportProgress('loading', 20, 'Fetching model...');
+            const response = await fetch(device === 'webgpu' ? gpuModelUrl : modelUrl);
+            if (!response.ok) throw new Error(`Failed to fetch model: ${response.status}`);
+            const bytes = await response.arrayBuffer();
+            if (bytes.byteLength < 1024 * 1024) throw new Error('Incomplete lane model. Check Git LFS.');
+            reportProgress('loading', 70, 'Creating inference session...');
+            return bytes;
+        }, gpuModelUrl ? backend : 'wasm', () => reportProgress('loading', 0, 'Retrying on CPU…'));
 
         isModelLoaded = true;
-
         reportProgress('loading', 100, 'Model loaded successfully');
-
-        // Report model info
-        const inputNames = session.inputNames;
-        const outputNames = session.outputNames;
-
         sendToMain('MODEL_LOADED', {
             success: true,
-            inputNames,
-            outputNames,
+            backend: model.backend,
+            inputNames: model.session.inputNames,
+            outputNames: model.session.outputNames,
         });
-
     } catch (error) {
         console.error('InferenceWorker: Error loading model:', error);
         // Handle both Error objects and raw values (ONNX Runtime sometimes throws non-Error)
@@ -158,7 +116,7 @@ async function loadModel({ modelUrl }) {
  * Run inference on image data.
  */
 async function runInference({ imageData, metadata, config }) {
-    if (!isModelLoaded || !session) {
+    if (!isModelLoaded || !model) {
         sendToMain('INFERENCE_ERROR', {
             error: 'Model not loaded',
             stage: 'inference',
@@ -188,11 +146,13 @@ async function runInference({ imageData, metadata, config }) {
 
         // Run inference
         const feeds = {};
-        feeds[session.inputNames[0]] = inputTensor;
+        feeds[model.session.inputNames[0]] = inputTensor;
 
         reportProgress('inference', 30, 'Processing...');
 
-        const results = await session.run(feeds);
+        const start = performance.now();
+        const results = await model.run(feeds);
+        const elapsed = performance.now() - start;
 
         if (isCancelled) return reportCancelled();
 
@@ -222,6 +182,8 @@ async function runInference({ imageData, metadata, config }) {
             detections: scaledDetections,
             inferredGelType,
             metadata: {
+                backend: model.backend,
+                inferenceMs: elapsed,
                 totalDetections: scaledDetections.length,
                 byClass: countByClass(scaledDetections),
             },

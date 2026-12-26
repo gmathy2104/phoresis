@@ -1,6 +1,6 @@
 """JSON endpoints of the band model the annotation editor runs in the browser, after the lane model.
 
-The browser runs the model (WebGPU, CPU fallback: the server has no GPU -- Grégory 2026-10-09); the server says which
+The browser runs the model (WebGPU with a CPU fallback). The server says which
 model to run and turns its boxes into the bands of each saved lane (``services/band_detection/yolo_bands.py``).
 
 GET  api/analyses/<uuid>/band-model/           the model to run (URL, sha256, settings) and the gel inside its page

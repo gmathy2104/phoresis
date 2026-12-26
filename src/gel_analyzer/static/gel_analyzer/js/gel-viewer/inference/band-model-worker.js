@@ -3,8 +3,8 @@
  *
  * Web Worker running the YOLO band model (settings.GEL_ANALYZER_BAND_MODEL) on a gel image.
  *
- * The browser runs the model because the server has no GPU (Grégory 2026-10-09): WebGPU first, WASM (CPU, one
- * thread: the page is not crossOriginIsolated) as the fallback. It only finds BOXES; the server turns them into
+ * The browser tries WebGPU first and falls back to single-threaded WASM.
+ * It only finds boxes. The server turns them into
  * the bands of each saved lane (api/analyses/<uuid>/band-model/preview/ and save/).
  *
  * Pre- and post-processing reproduce ultralytics 8.3 predict, so the boxes are those ml_annotator's "Run the
@@ -19,7 +19,7 @@
  *   main -> worker  {type: 'load', modelUrl, sha256, backend: 'auto'|'wasm'}
  *   worker -> main  {type: 'progress', stage: 'download', loaded, total}
  *   worker -> main  {type: 'progress', stage: 'verify'|'session'}
- *   worker -> main  {type: 'loaded', backend: 'webgpu'|'wasm', webgpuError, verified}
+ *   worker -> main  {type: 'loaded', backend: 'webgpu'|'wasm', verified}
  *   main -> worker  {type: 'detect', id, rgba: ArrayBuffer, width, height, window: [x, y, w, h] | null,
  *                    imgsz, minConfidence, iou, maxDet}
  *   worker -> main  {type: 'progress', id, stage: 'preprocess'|'inference'|'postprocess'}
@@ -27,20 +27,12 @@
  *   worker -> main  {type: 'error', id, stage, message}
  */
 
-// ONNX Runtime Web 1.24.3 (WebGPU + WASM), vendored: js/vendor/onnxruntime/ (no CDN: AGENTS.md §1). Found relative
-// to this worker's own URL. The parity with ultralytics was measured on this version.
-const ORT_BASE = new URL('../../vendor/onnxruntime/', self.location.href).href;
-importScripts(`${ORT_BASE}ort.min.js`);
-ort.env.wasm.wasmPaths = ORT_BASE;
-ort.env.wasm.numThreads = 1;
-
 const STRIDE = 32;
 const PAD_VALUE = 114;
 const MAX_NMS = 30000;
 const FIXED_ONE = 2048; // cv2's INTER_RESIZE_COEF_SCALE
 
-let session = null;
-let backend = null;
+let model = null;
 
 function post(message) {
     self.postMessage(message);
@@ -71,31 +63,11 @@ async function load({ modelUrl, sha256, backend: wanted }) {
             verified = true;
         }
         post({ type: 'progress', stage: 'session' });
-        let webgpuError = null;
-        session = null;
-        if (wanted !== 'wasm') {
-            if (self.navigator && self.navigator.gpu) {
-                try {
-                    session = await ort.InferenceSession.create(bytes, {
-                        executionProviders: ['webgpu'],
-                        graphOptimizationLevel: 'all',
-                    });
-                    backend = 'webgpu';
-                } catch (error) {
-                    webgpuError = String((error && error.message) || error);
-                }
-            } else {
-                webgpuError = 'WebGPU is not available in this browser';
-            }
-        }
-        if (!session) {
-            session = await ort.InferenceSession.create(bytes, {
-                executionProviders: ['wasm'],
-                graphOptimizationLevel: 'all',
-            });
-            backend = 'wasm';
-        }
-        post({ type: 'loaded', backend, webgpuError, verified });
+        // Reuse the same verified bytes on fallback, including a failure mid-run.
+        model = await BrowserModel.load(() => bytes, wanted, () => {
+            post({ type: 'progress', stage: 'fallback' });
+        });
+        post({ type: 'loaded', backend: model.backend, verified });
     } catch (error) {
         post({ type: 'error', stage: 'load', message: String((error && error.message) || error) });
     }
@@ -141,7 +113,7 @@ async function download(url) {
 
 async function detect(msg) {
     const { id } = msg;
-    if (!session) {
+    if (!model) {
         post({ type: 'error', id, stage: 'detect', message: 'the model is not loaded' });
         return;
     }
@@ -157,10 +129,10 @@ async function detect(msg) {
         t = performance.now();
         post({ type: 'progress', id, stage: 'inference' });
         const feeds = {};
-        feeds[session.inputNames[0]] = new ort.Tensor('float32', prep.tensor, [1, 3, prep.inH, prep.inW]);
-        const outputs = await session.run(feeds);
-        const out0 = outputs[session.outputNames[0]];
-        const out1 = outputs[session.outputNames[1]];
+        feeds[model.session.inputNames[0]] = new ort.Tensor('float32', prep.tensor, [1, 3, prep.inH, prep.inW]);
+        const outputs = await model.run(feeds);
+        const out0 = outputs[model.session.outputNames[0]];
+        const out1 = outputs[model.session.outputNames[1]];
         const preds = await out0.getData();
         const dims = out0.dims;
         const numProtos = out1 ? out1.dims[1] : 32;
@@ -174,7 +146,7 @@ async function detect(msg) {
         for (const key of Object.keys(outputs)) {
             if (outputs[key].dispose) outputs[key].dispose();
         }
-        post({ type: 'detected', id, boxes, input: [prep.inH, prep.inW], backend, timings });
+        post({ type: 'detected', id, boxes, input: [prep.inH, prep.inW], backend: model.backend, timings });
     } catch (error) {
         post({ type: 'error', id, stage: 'detect', message: String((error && error.message) || error) });
     }

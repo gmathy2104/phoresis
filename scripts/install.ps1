@@ -77,6 +77,7 @@ Write-Step "Git LFS (browser models and runtime)"
 $assetRoot = Join-Path $Script:RepoRoot 'src\gel_analyzer\static\gel_analyzer'
 $requiredAssets = @(
     'ml\gel_analysis.onnx',
+    'ml\gel_analysis_webgpu.onnx',
     'ml\bands_2026-10-23.onnx',
     'ml\sam2\sam2.1_t_encoder.onnx',
     'ml\sam2\sam2.1_t_decoder.onnx',
@@ -264,7 +265,7 @@ if ($dbExists -ne '1') {
     }
 }
 
-# 3. phoresis_dev — separate database the bare-metal `manage.py runserver`
+# 3. phoresis_dev - separate database the bare-metal `manage.py runserver`
 #    points at via settings/dev.py. Lets a developer iterate locally
 #    without ever touching the prod stack's `phoresis` data. Idempotent;
 #    failures here are non-fatal because the prod stack works regardless

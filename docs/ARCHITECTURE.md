@@ -60,7 +60,8 @@ avoids disrupting clients that already trust the site.
    analysis records refer to the image. Edits use the coordinate system of the
    displayed image. The authenticated image proxy provides same-origin pixel access.
 2. Django renders the editor. Its JavaScript loads local models on demand, runs
-   them in browser workers and shows results for review. The [model guide](MODELS.md)
+   them in browser workers and shows results for review. Each worker checks for
+   a hardware WebGPU adapter on the client and can retry a failed run on the CPU. The [model guide](MODELS.md)
    distinguishes local inference from server-side checks. An accepted outline follows
    the same band edit route as a manual change.
 3. Django checks editability and persists the change. Reloading reads saved geometry

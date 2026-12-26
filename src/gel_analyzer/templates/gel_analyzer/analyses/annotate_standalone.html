@@ -709,7 +709,8 @@
 <script src="{% static 'gel_analyzer/js/gel-viewer/confirmation-manager.js' %}"></script>
 
 <!-- Inference (Phase 3: YOLO) -->
-<script src="{% static 'gel_analyzer/js/gel-viewer/inference/inference-utils.js' %}"></script>
+<script src="{% static 'gel_analyzer/js/gel-viewer/inference/inference-utils.js' %}"
+        data-runtime="{% static 'gel_analyzer/js/gel-viewer/inference/onnx-session.js' %}"></script>
 <script src="{% static 'gel_analyzer/js/gel-viewer/inference/inference-engine.js' %}"></script>
 <script src="{% static 'gel_analyzer/js/gel-viewer/inference/outline-tool.js' %}"></script>
 <script src="{% static 'gel_analyzer/js/gel-viewer/panels/review-panel.js' %}"></script>
@@ -747,6 +748,11 @@
             imageHeight: {{ gel_image.height|default:600 }},
             csrfToken: '{{ csrf_token }}',
             isEditable: {% if analysis.is_editable %}true{% else %}false{% endif %},
+            laneModel: {
+                workerUrl: '{% static "gel_analyzer/js/gel-viewer/inference/inference-worker.js" %}',
+                modelUrl: '{% static "gel_analyzer/ml/gel_analysis.onnx" %}',
+                gpuModelUrl: '{% static "gel_analyzer/ml/gel_analysis_webgpu.onnx" %}',
+            },
             sam2: {
                 worker: '{% static "gel_analyzer/js/gel-viewer/inference/sam2-worker.js" %}',
                 encoder: '{% static "gel_analyzer/ml/sam2/sam2.1_t_encoder.onnx" %}',

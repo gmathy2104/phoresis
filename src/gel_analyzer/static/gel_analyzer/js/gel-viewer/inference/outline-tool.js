@@ -101,7 +101,7 @@
             this.busy = true;
             try {
                 const pixels = this.worker ? null : pixelsFor(image);
-                this.worker ??= new Worker(urls.worker);
+                this.worker ??= global.GelViewer.InferenceUtils.createWorker(urls.worker);
                 const worker = this.worker;
                 worker.onerror = () => {
                     if (worker === this.worker) this.fail('Could not start SAM 2.1. The original outline is unchanged.');
@@ -111,21 +111,22 @@
                     if (data.status) { this.status.textContent = data.status; return; }
                     if (data.error) return this.fail(data.error);
                     this.busy = false;
+                    const detail = global.GelViewer.InferenceUtils.computeLabel(data.backend, data.inferenceMs);
                     const polygon = data.polygon.map(([x, y]) => [Math.round(x * width / side), Math.round(y * height / side)])
                         .filter(([x, y], i, a) => !i || x !== a[i - 1][0] || y !== a[i - 1][1]);
                     const [x, y, right, bottom] = bounds(polygon);
                     if (polygon.length < 3 || !(right > x && bottom > y)) {
-                        this.status.textContent = 'No outline found in this box. The original band is unchanged.';
+                        this.status.textContent = `No outline found in this box. The original band is unchanged. ${detail}`;
                         return;
                     }
                     preview(this.canvas, image, polygon, width, height);
                     this.proposal = { band, id, original, changes: {
                         polygon, bbox_x: x, bbox_y: y, bbox_width: right - x, bbox_height: bottom - y
                     } };
-                    this.status.textContent = 'The cyan line shows the proposed outline. Apply to save it.';
+                    this.status.textContent = `The cyan line shows the proposed outline. Apply to save it. ${detail}`;
                     this.apply.disabled = false;
                 };
-                worker.postMessage({ urls, box, pixels }, pixels ? [pixels.buffer] : []);
+                worker.postMessage({ urls, box, pixels, backend: global.GelViewer.InferenceUtils.backendPreference() }, pixels ? [pixels.buffer] : []);
             } catch {
                 this.fail('Cannot prepare the image on this device. The original outline is unchanged.');
             }

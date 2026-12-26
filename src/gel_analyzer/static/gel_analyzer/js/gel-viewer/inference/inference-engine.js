@@ -25,7 +25,9 @@
         /**
          * @param {Object} options
          * @param {EventBus} options.eventBus - Event bus for communication
-         * @param {string} options.modelUrl - URL to ONNX model file
+         * @param {string} options.modelUrl - CPU model URL
+         * @param {string} options.gpuModelUrl - WebGPU model URL
+         * @param {string} options.workerUrl - Lane worker script URL
          * @param {number} options.imageWidth - Original image width
          * @param {number} options.imageHeight - Original image height
          * @param {number} [options.confidenceThreshold=0.5] - Detection confidence threshold
@@ -33,7 +35,9 @@
          */
         constructor(options) {
             this.eventBus = options.eventBus;
-            this.modelUrl = options.modelUrl || '/static/gel_analyzer/ml/gel_analysis.onnx';
+            this.modelUrl = options.modelUrl;
+            this.gpuModelUrl = options.gpuModelUrl;
+            this.workerUrl = options.workerUrl;
             this.imageWidth = options.imageWidth;
             this.imageHeight = options.imageHeight;
             this.confidenceThreshold = options.confidenceThreshold || 0.5;
@@ -84,8 +88,8 @@
                 this.eventBus.emit(Events.INFERENCE_STARTED, { stage: 'initializing' });
 
                 // Create Web Worker
-                const workerUrl = this._getWorkerUrl();
-                this.worker = new Worker(workerUrl);
+                this.worker?.terminate();
+                this.worker = InferenceUtils.createWorker(this.workerUrl);
 
                 // Setup message handler
                 this.worker.onmessage = (event) => this._handleWorkerMessage(event);
@@ -94,7 +98,11 @@
                 // Send load model command
                 this.worker.postMessage({
                     type: 'LOAD_MODEL',
-                    payload: { modelUrl: this.modelUrl },
+                    payload: {
+                        modelUrl: this.modelUrl,
+                        gpuModelUrl: this.gpuModelUrl,
+                        backend: InferenceUtils.backendPreference(),
+                    },
                 });
 
                 // Wait for model to load
@@ -104,16 +112,6 @@
                 this.isInitializing = false;
                 throw error;
             }
-        }
-
-        /**
-         * Get the Worker script URL.
-         * Uses the same static path structure as other modules.
-         * @returns {string}
-         */
-        _getWorkerUrl() {
-            // The worker file is in the same directory
-            return '/static/gel_analyzer/js/gel-viewer/inference/inference-worker.js';
         }
 
         /**
@@ -328,6 +326,7 @@
          */
         _handleInferenceError(payload) {
             const { error, stage, cancelled } = payload;
+            if (!cancelled) this.isModelLoaded = false;
 
             console.error('InferenceEngine: Error', { error, stage, cancelled });
 
@@ -357,6 +356,7 @@
          * Handle Worker errors.
          */
         _handleWorkerError(error) {
+            this.isModelLoaded = false;
             console.error('InferenceEngine: Worker error', error);
 
             this.eventBus.emit(Events.INFERENCE_ERROR, {

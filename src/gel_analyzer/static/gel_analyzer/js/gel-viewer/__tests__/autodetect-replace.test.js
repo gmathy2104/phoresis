@@ -55,6 +55,12 @@ async function testReplaceLeavesNothingPending() {
         _showMessage() {},
     });
 
+    const run = app.inferenceEngine.runInference;
+    app.inferenceEngine.runInference = async () => { throw new Error('Both backends failed'); };
+    await app._autoDetect();
+    assert.strictEqual(serverLanesDeleted, 0, 'a failed model must not wipe the original annotations');
+    assert.strictEqual(sm.pendingCount(), 3);
+    app.inferenceEngine.runInference = run;
     await app._autoDetect();
 
     assert.strictEqual(serverLanesDeleted, 1, 'the replace path ran: every lane was deleted on the server');

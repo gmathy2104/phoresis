@@ -35,7 +35,7 @@ git lfs ls-files -s
 ```
 
 If Git LFS is missing, install it first or let `install.ps1` repair the clone when
-it detects incomplete assets. Expect four ONNX models and the WASM runtime.
+it detects incomplete assets. Expect five ONNX files and the WASM runtime.
 [Models and hardware](MODELS.md) lists the expected sizes and download behavior.
 
 ## Choose a server build

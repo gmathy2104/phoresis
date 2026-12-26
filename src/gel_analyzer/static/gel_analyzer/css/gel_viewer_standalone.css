@@ -3920,6 +3920,14 @@ button.gv-sample-item:focus-visible {
     font-weight: 600;
 }
 
+#review-device {
+    display: block;
+    font-size: 11px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    color: var(--ga-wb-text);
+}
+
 .gv-review-bar-title > i { color: var(--ga-wb-warn); font-size: 16px; }
 
 .gv-review-gel-badge {
@@ -9506,8 +9514,11 @@ textarea.gv-win-input {
         right: 8px;
         bottom: calc(var(--gv-phonebar-h) + var(--gv-statusbar-height) + 8px);
     }
+}
 
-    /* The lane review: the bar wraps (Accept was off the screen) and pushes the gel down instead of covering it. */
+/* Allow for the desktop side panel as well as a phone screen. The bar pushes
+   the image down when the review controls and inference time need two rows. */
+@media (max-width: 1360px) {
     .gv-viewer-wrapper.gv-reviewing {
         display: flex;
         flex-direction: column;
@@ -9532,7 +9543,9 @@ textarea.gv-win-input {
         flex: 1 1 auto;
         min-height: 0;
     }
+}
 
+@media (max-width: 768px) {
     .gv-review-bar-title {
         order: 1;
         flex: 1 1 auto;

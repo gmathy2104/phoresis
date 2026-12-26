@@ -285,9 +285,35 @@
         ]);
     }
 
+    const runtimeUrl = document.currentScript.dataset.runtime;
+
+    function createWorker(script) {
+        const worker = new Worker(runtimeUrl);
+        worker.postMessage({ script });
+        return worker;
+    }
+
+    // Optional diagnostic override. Storage can be blocked even in a signed-in tab.
+    function backendPreference() {
+        try {
+            return global.localStorage.getItem('gelViewer.inferenceBackend') === 'wasm' ? 'wasm' : 'auto';
+        } catch {
+            return 'auto';
+        }
+    }
+
+    function computeLabel(backend, ms) {
+        const device = backend === 'webgpu' ? 'WebGPU' : backend === 'mixed' ? 'WebGPU + CPU' : 'CPU';
+        const elapsed = ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(2)} s`;
+        return `${device} · ${elapsed}`;
+    }
+
     // Export to namespace
     global.GelViewer = global.GelViewer || {};
     global.GelViewer.InferenceUtils = {
+        createWorker,
+        backendPreference,
+        computeLabel,
         YOLO_CONFIG,
         imageToCanvas,
         canvasToImageData,

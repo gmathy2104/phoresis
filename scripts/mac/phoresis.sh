@@ -539,7 +539,7 @@ SQL
 
 missing_lfs_asset() {
   local asset="$ROOT/src/gel_analyzer/static/gel_analyzer" file
-  for file in "$asset/ml/gel_analysis.onnx" "$asset/ml/bands_2026-10-23.onnx" \
+  for file in "$asset/ml/gel_analysis.onnx" "$asset/ml/gel_analysis_webgpu.onnx" "$asset/ml/bands_2026-10-23.onnx" \
       "$asset/ml/sam2/sam2.1_t_encoder.onnx" "$asset/ml/sam2/sam2.1_t_decoder.onnx" \
       "$asset/js/vendor/onnxruntime/ort-wasm-simd-threaded.jsep.wasm"; do
     if [ ! -f "$file" ] || [ "$(stat -f %z "$file")" -lt 1048576 ]; then

@@ -80,7 +80,7 @@ access inside `alpine:init` aborts the whole listener and breaks every
 ## 4. Git LFS for ML models
 
 The browser models under `src/gel_analyzer/static/gel_analyzer/ml/`
-(`gel_analysis.onnx`, the versioned band model, `sam2/sam2.1_t_encoder.onnx`
+(`gel_analysis.onnx`, `gel_analysis_webgpu.onnx`, the versioned band model, `sam2/sam2.1_t_encoder.onnx`
 and `sam2/sam2.1_t_decoder.onnx`) and the ONNX Runtime Web `.wasm` binary
 are tracked via Git LFS (see `.gitattributes`). A clone without Git LFS can
 leave tiny pointer files. Django may start normally while a browser worker

@@ -205,7 +205,10 @@
          * @param {Array<Object>} detections - the lane model's, left to right, from its 25 % floor
          * @param {string} inferredGelType
          */
-        show(detections, inferredGelType) {
+        show(detections, inferredGelType, metadata) {
+            const device = document.getElementById('review-device');
+            if (device) device.textContent = metadata
+                ? global.GelViewer.InferenceUtils.computeLabel(metadata.backend, metadata.inferenceMs) : '';
             this.detections = detections.map(d => ({ ...d }));
             this.inferredGelType = inferredGelType || 'UNKNOWN';
             this.threshold = DEFAULT_THRESHOLD;

@@ -310,6 +310,7 @@
                     (p) => this._onDetectProgress(p, loaded.backend),
                 );
 
+                this._showBackend(detection);
                 this._setStage('Placing the bands in the lanes…');
                 const request = {
                     model_sha256: m.sha256,
@@ -340,6 +341,7 @@
          * localStorage.setItem('gelViewer.bandModelBackend', 'wasm') in the console, then reload. 'auto' otherwise.
          */
         _forcedBackend() {
+            if (global.GelViewer.InferenceUtils.backendPreference() === 'wasm') return 'wasm';
             try {
                 return global.localStorage.getItem('gelViewer.bandModelBackend') === 'wasm' ? 'wasm' : 'auto';
             } catch (error) {
@@ -368,11 +370,15 @@
 
         _onDetectProgress(p, backend) {
             this._setBar(null);
-            if (p.stage === 'preprocess') {
+            if (p.stage === 'fallback') {
+                this._stopTimer();
+                this._showBackend({ backend: 'wasm' });
+                this._setStage('Retrying on CPU…');
+            } else if (p.stage === 'preprocess') {
                 this._setStage('Preparing the image…');
             } else if (p.stage === 'inference') {
                 const started = Date.now();
-                const where = backend === 'webgpu' ? 'on the graphics card' : 'on the processor (usually 15–20 s)';
+                const where = backend === 'webgpu' ? 'on the graphics card' : 'on the CPU';
                 const tick = () => this._setStage(`Finding the bands ${where}… ${Math.round((Date.now() - started) / 1000)} s`);
                 tick();
                 this._stopTimer();
@@ -432,8 +438,8 @@
                 html += `<div class="gv-bm-result-note">Not placed: ${escapeHtml(notes.join(', '))}.</div>`;
             }
             const t = this.preview.timings || {};
-            const where = this.preview.backend === 'webgpu' ? 'graphics card' : 'processor';
-            html += `<div class="gv-bm-results-total">Total: ${kept} bands · found in ${((t.inference_ms || 0) / 1000).toFixed(1)} s on the ${where}</div>`;
+            const detail = global.GelViewer.InferenceUtils.computeLabel(this.preview.backend, t.inference_ms);
+            html += `<div class="gv-bm-results-total">Total: ${kept} bands · ${detail}</div>`;
             this._results.innerHTML = html;
             this._results.style.display = 'block';
 
@@ -503,8 +509,7 @@
                 this._backendLine.textContent = 'Running on the graphics card (WebGPU).';
                 this._backendLine.className = 'gv-bm-backend gv-bm-backend-gpu';
             } else {
-                const why = loaded.webgpuError ? ` — no graphics card available: ${loaded.webgpuError}` : '';
-                this._backendLine.textContent = `Running on the processor (slower, 15–20 s per gel)${why}.`;
+                this._backendLine.textContent = 'Running on the CPU (WebAssembly).';
                 this._backendLine.className = 'gv-bm-backend gv-bm-backend-cpu';
             }
             this._backendLine.style.display = '';

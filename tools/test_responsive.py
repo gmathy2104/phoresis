@@ -185,6 +185,7 @@ def shape(signed_in, settings, tmp_path):
     png = BytesIO()
     picture.save(png, "PNG")
     image.width, image.height = picture.size
+    image.original_file.save("shape.png", ContentFile(png.getvalue()), save=False)
     image.display_file.save("shape.png", ContentFile(png.getvalue()))
     lane = Lane.objects.create(analysis=analysis, lane_number=1, x=50, y=10, width=400, height=280)
     band = Band.objects.create(
@@ -221,6 +222,7 @@ def test_sam2_preview(shape, page):
             timeout=90000,
         )
         assert dialog.locator("canvas").is_visible(), dialog.inner_text()
+        assert_device(dialog.locator("[role=status]").inner_text())
 
     propose()
     page.keyboard.press("Escape")
@@ -241,3 +243,76 @@ def test_sam2_preview(shape, page):
     box = polygon.evaluate("el => { const {x,y,width,height} = el.getBBox(); return {x,y,width,height}; }")
     assert abs(box["x"] - 110) < 6 and abs(box["y"] - 90) < 6
     assert abs(box["width"] - 280) < 8 and abs(box["height"] - 90) < 8
+
+
+def assert_device(label, *, cpu=False):
+    import re
+
+    device = "CPU" if cpu else "WebGPU" if os.environ.get("PHORESIS_EXPECT_WEBGPU") else "(?:CPU|WebGPU)"
+    assert re.search(rf"{device} · [0-9.]+ (?:s|ms)", label), label
+
+
+@pytest.fixture
+def grid(signed_in, settings, tmp_path):
+    import math
+    from io import BytesIO
+
+    from PIL import Image, ImageDraw, ImageFilter
+
+    from django.core.files.base import ContentFile
+
+    settings.MEDIA_ROOT = tmp_path
+    picture = Image.new("RGB", (640, 640), "#111111")
+    draw = ImageDraw.Draw(picture)
+    for x in range(8):
+        for y in range(12):
+            intensity = 75 + (x * 37 + y * 143) % 166
+            left, top = 25 + x * 76, 65 + y * 44 + round(15 * math.sin(x * y))
+            draw.rectangle((left, top, left + 51, top + 8), fill=(intensity,) * 3)
+    png = BytesIO()
+    picture.filter(ImageFilter.GaussianBlur(radius=3)).save(png, "PNG")
+    image = signed_in.gel_image
+    image.width, image.height = picture.size
+    image.display_file.save("grid.png", ContentFile(png.getvalue()))
+    return signed_in
+
+
+@pytest.mark.parametrize("cpu", [False, True])
+def test_lane_model_device(grid, page, cpu):
+    """The same geometric grid should yield eight columns with either execution provider."""
+    if cpu:
+        page.add_init_script("try { localStorage.setItem('gelViewer.inferenceBackend', 'wasm'); } catch {}")
+    urls = []
+    page.on("request", lambda r: urls.append(r.url) if r.url.endswith(".onnx") else None)
+    page.goto(f"/analyses/{grid.pk}/annotate/")
+    page.wait_for_function("document.getElementById('gel-image')?.naturalWidth === 640")
+    assert urls == []
+    page.locator("#btn-auto-detect").click()
+    label = page.locator("#review-device")
+    label.wait_for(timeout=90000)
+    assert_device(label.inner_text(), cpu=cpu)
+    assert "8 of 8" in page.locator("#review-count").inner_text()
+    if cpu or os.environ.get("PHORESIS_EXPECT_WEBGPU"):
+        assert len(urls) == 1
+        assert ("gel_analysis_webgpu" in urls[0]) is not cpu
+    for width in (1280, 900, 390, 320):
+        page.set_viewport_size({"width": width, "height": 740})
+        panel = page.locator("#review-panel")
+        assert panel.evaluate("el => el.scrollWidth <= el.clientWidth"), width
+        assert page.locator("#review-accept-selected").evaluate("""
+            el => el.getBoundingClientRect().right <= el.closest('#review-panel').getBoundingClientRect().right + 1
+        """), width
+    page.locator("#review-reject-all").click()
+
+
+def test_band_model_device(shape, page):
+    analysis, band = shape
+    page.goto(f"/analyses/{analysis.pk}/annotate/")
+    page.locator(f"#band-{band.pk}").wait_for()
+    page.locator("#toggle-band-model").click()
+    page.locator("#gv-bm-detect-btn").click()
+    result = page.locator(".gv-bm-results-total")
+    result.or_(page.locator("#gv-bm-error:visible")).first.wait_for(timeout=90000)
+    assert result.is_visible(), page.locator("#gv-bm-error").inner_text()
+    assert_device(result.inner_text())
+    page.keyboard.press("Escape")
