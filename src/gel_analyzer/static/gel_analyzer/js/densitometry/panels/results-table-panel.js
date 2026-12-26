@@ -207,18 +207,21 @@
             if (!tbl) return;
             VALID_PRESETS.forEach(p => tbl.classList.remove(`dm-preset-${p}`));
             tbl.classList.add(`dm-preset-${this.preset}`);
+            this._renderHeader();
         }
 
         _renderHeader() {
             const thead = this.contentElement.querySelector('#results-thead');
             if (!thead) return;
-            // 11 data columns total. Top row groups; bottom row labels.
+            // Match group spans to the visible columns, including on initial load.
+            const standard = this.preset !== 'minimal';
+            const quality = this.preset === 'full' ? 2 : 1;
             thead.innerHTML = `
                 <tr>
-                    <th colspan="4" class="dm-section-identity">Identity</th>
-                    <th colspan="3" class="dm-section-densito">Densitometry</th>
-                    <th colspan="2" class="dm-section-quant">Quantification</th>
-                    <th colspan="2" class="dm-section-quality">Quality</th>
+                    <th colspan="${standard ? 4 : 3}" class="dm-section-identity">Identity</th>
+                    <th colspan="${standard ? 3 : 2}" class="dm-section-densito">Densitometry</th>
+                    <th colspan="${standard ? 2 : 1}" class="dm-section-quant">Quantification</th>
+                    ${standard ? `<th colspan="${quality}" class="dm-section-quality">Quality</th>` : ''}
                 </tr>
                 <tr>
                     <th class="col-lane">Lane#</th>
@@ -424,7 +427,7 @@
                     <td class="col-type">
                         <span class="gv-prop-type-badge gv-prop-type-${this._escape(typeLower)}">${this._escape(typeLabel)}</span>
                     </td>
-                    <td class="col-sample col-preset-standard">${this._escape(lane.sample_name || '')}</td>
+                    <td class="col-sample col-preset-standard" title="${this._escape(lane.sample_name || '')}">${this._escape(lane.sample_name || '')}</td>
                     <td class="col-band">${bandRefHtml}</td>
                     <td class="col-total-area">${this._fmtNum(totalArea, 0)}</td>
                     <td class="col-band-area">${this._fmtNum(bandArea, 0)}</td>

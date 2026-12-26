@@ -363,6 +363,8 @@ def workbenches(saved_grid):
 
     analysis, band = saved_grid
     analysis.update_counts()
+    band.band_type = "POI"
+    band.save(update_fields=["band_type"])
     band.lane.sample_name = "Long sample name " * 3
     band.lane.save(update_fields=["sample_name"])
     DensitometryResult.objects.create(
@@ -405,6 +407,7 @@ def test_workbench_layout(workbenches, page):
             (1366, 768),
             (1440, 900),
             (1920, 1080),
+            (2048, 1536),
             (2560, 1440),
             (3440, 1440),
             (3840, 2160),
@@ -426,12 +429,20 @@ def test_workbench_layout(workbenches, page):
             }"""), (url, width, height)
             ticks = page.locator(".dm-chromatogram-svg .y-axis .tick text")
             size = ticks.first.evaluate("el => parseFloat(getComputedStyle(el).fontSize)")
-            assert (14 if width == 3840 else 11) <= size <= 14
+            assert size == (11 if width <= 1280 or height <= 720 else 12)
             assert ticks.evaluate_all("""labels => {
                 const boxes = labels.map(e => e.getBoundingClientRect()).sort((a,b) => a.y - b.y);
                 return boxes.length >= 2 && boxes.every((b,i) => !i || b.y >= boxes[i-1].bottom);
             }""")
             if url == comparison:
+                if width == 2048:
+                    # At this width the preview wraps onto a second row.
+                    page.wait_for_function("""() => {
+                        const host = document.querySelector('.ga-cmp-strips');
+                        const cards = [...host.querySelectorAll('.ga-lst-card')];
+                        return cards.length === 8 && cards.every(card =>
+                            card.getBoundingClientRect().bottom <= host.getBoundingClientRect().bottom + 1);
+                    }""")
                 assert page.locator(".dm-chart-legend-panel").evaluate("""legend => {
                     const box = legend.getBoundingClientRect();
                     const plot = legend.parentElement.querySelector('svg').getBoundingClientRect();
@@ -503,3 +514,75 @@ def test_workbench_dialogs(workbenches, page):
                     }""")
             cancel.click()
             page.set_viewport_size({"width": 1280, "height": 720})
+
+
+def test_workbench_context_menus(workbenches, page):
+    """Right-click targets the clicked row or card. Only an action changes selection."""
+    densitometry, comparison = workbenches
+    page.set_viewport_size({"width": 1280, "height": 720})
+    menu = page.locator(".ga-wb-context")
+    page.goto(densitometry)
+    lane = page.locator(".dm-lanes-row").nth(1)
+    lane.wait_for()
+    before = page.evaluate("densitometryApp.state.selectedLaneId")
+    lane.locator("td").first.click(button="right")
+    assert page.evaluate("densitometryApp.state.selectedLaneId") == before
+    assert menu.get_attribute("aria-label") == "Lane 2"
+    menu.get_by_text("Select lane").click()
+    assert page.evaluate("densitometryApp.state.selectedLaneId") == int(lane.get_attribute("data-lane-id"))
+    page.locator(".dm-lanes-row td").first.click(button="right")
+    menu.get_by_text("Show band measurements").click()
+    band = page.locator(".dm-band-row").first
+    band.locator("td").first.click(button="right")
+    menu.get_by_text("Select band").click()
+    assert str(page.evaluate("densitometryApp.state.selectedBandId")) == band.get_attribute("data-band-id")
+    page.locator("#results-table-panel .dm-panel-title").click(button="right")
+    assert menu.evaluate("""el => {
+        const b = el.getBoundingClientRect();
+        return b.right <= innerWidth && b.bottom <= innerHeight;
+    }""")
+    page.keyboard.press("Escape")
+    assert not menu.count()
+
+    page.goto(comparison)
+    card = page.locator(".dm-sample-card").nth(1)
+    card.click(button="right")
+    menu.get_by_text("Find in table").click()
+    assert str(page.evaluate("sampleComparisonHandle.getState().selectedSampleId")) == card.get_attribute(
+        "data-sample-id"
+    )
+    card.click(button="right")
+    menu.get_by_text("Hide trace").click()
+    card.click(button="right")
+    menu.get_by_text("Show trace").click()
+    page.locator(".dm-lane-column [data-band-id]").first.click(button="right")
+    menu.get_by_text("Select band").click()
+    assert page.evaluate("!!sampleComparisonHandle.getState().selectedBandId")
+    page.locator(".ga-lst-card").nth(1).click(button="right")
+    menu.get_by_text("Find in table").click()
+    assert page.locator("th.sample-col").nth(1).evaluate("e => e.classList.contains('selected-column')")
+    page.locator("#mw-tolerance").click(button="right")
+    assert not menu.count()
+    expand = page.locator("#results-panel .dm-panel-expand-btn")
+    expand.focus()
+    page.keyboard.press("Shift+F10")
+    page.keyboard.press("End")
+    assert menu.locator(":focus").inner_text().strip() == "Expand panel"
+    page.keyboard.press("Enter")
+    page.locator("#magnify-content .sample-col").first.click(button="right")
+    page.keyboard.press("Escape")
+    assert not menu.count() and page.locator("#magnify-content").is_visible()
+    page.locator("#magnify-content .sample-col").first.click(button="right")
+    menu.get_by_text("Restore panel").click()
+    page.locator("#magnify-content").wait_for(state="hidden")
+
+
+def test_annotation_context_shortcuts(saved_grid, page):
+    analysis, band = saved_grid
+    page.goto(f"/analyses/{analysis.pk}/annotate/")
+    lane = page.locator(f"#lane-{band.lane_id}")
+    lane.click(button="right")
+    menu = page.locator("#context-menu .gv-context-menu-content.visible")
+    menu.get_by_text("Toggle Band Editor").click()
+    page.locator("#band-table-panel").wait_for()
+    assert not menu.is_visible()

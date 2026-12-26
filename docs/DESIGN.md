@@ -100,9 +100,19 @@ and fill its `content` block. Standalone tools use `gel_analyzer/_ga_base_minima
 - Size the workbench against the available CSS viewport. At 960px and above it uses four
   resizable panels. Narrower windows stack the panels and scroll vertically. At heights up to
   800px the toolbar and cards use less padding. Keep table scrolling inside each panel.
-- With a 16px root, the main table text ranges from 12 to 16px, axis ticks from 11 to 14px
-  and the page title from 15 to 20px. A 3840 × 2160 display at 150% scaling typically has
-  2560 × 1440 CSS pixels before subtracting browser chrome. Check the actual viewport.
+- At a 16px root, page titles use 16px, panel titles 14px, table values and toolbar buttons
+  13px and ticks 12px. At widths up to 1280px or heights up to 720px these become
+  15, 13, 12 and 11px respectively. Larger windows expose more rows and lanes. A 3840 × 2160
+  display at 150% scaling typically has 2560 × 1440 CSS pixels before browser chrome.
+  Profile labels yield to the selection when space runs out. Zoom to reveal more values.
+- The comparison default is an even vertical split. Saved splitter positions still win.
+  Long sample names have a full title on hover. The comparison table abbreviates lane
+  prefixes and the digital gel uses lane numbers when the columns are narrow.
+- Right-click an annotation, a data row, a lane or its profile for local actions. In the
+  editor, the target becomes selected. The two measurement views only select when a
+  command runs. Shift+F10 or the Menu key on a focused panel control opens the menu.
+  Arrow keys navigate, Enter activates and Escape closes. Keep native menus on form
+  inputs and links. Shared workbench menus live in `js/shared/workbench-menu.js`.
 - Report, help and settings cards keep actions visible and scroll the body. The sample
   selector can use the whole screen on small devices. Size the quantification canvas from
   its frame and let its renderer apply the device pixel ratio.

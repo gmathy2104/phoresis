@@ -15,6 +15,23 @@
      * ChartUtils - Static utility methods for chromatogram chart rendering.
      */
     const ChartUtils = {
+        // Prioritise the selected trace. Positions are already in chart pixels,
+        // so zoom can reveal more labels without a layout read per marker.
+        spacePeakLabels(group, width, height, key, selection) {
+            const labels = group.selectAll('.peak-mw-label').nodes();
+            const selected = el => el.dataset[key] === String(selection);
+            const placed = [];
+            labels.sort((a, b) => Number(selected(b)) - Number(selected(a)));
+            for (const label of labels) {
+                const x = Number(label.getAttribute('x'));
+                const y = Number(label.getAttribute('y'));
+                const half = label.textContent.length * 4;
+                const visible = x >= half && x + half <= width && y >= 10 && y <= height &&
+                    !placed.some(p => Math.abs(p.y - y) < 15 && Math.abs(p.x - x) < p.half + half);
+                label.style.visibility = visible ? 'visible' : 'hidden';
+                if (visible) placed.push({ x, y, half });
+            }
+        },
 
         // =====================================================================
         // Peak Rendering

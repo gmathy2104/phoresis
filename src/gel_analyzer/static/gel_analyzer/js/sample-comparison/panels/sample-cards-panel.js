@@ -122,7 +122,7 @@
                         <button class="dm-sample-card-remove" data-sample-id="${sampleId}" title="Remove">
                             <i class="bi bi-x"></i>
                         </button>
-                        <div class="dm-sample-card-title">
+                        <div class="dm-sample-card-title" title="${escapeHtml(label || 'Sample')}">
                             ${escapeHtml(label || 'Sample')}
                             ${hasComparabilityIssues ? `<i class="bi bi-exclamation-triangle-fill dm-critical-icon" title="${escapeHtml(comparabilityMessage)}"></i>` : ''}
                             ${!hasComparabilityIssues && isCalibrated ? '<i class="bi bi-check-circle-fill dm-calibrated-icon" title="MW Calibrated"></i>' : ''}

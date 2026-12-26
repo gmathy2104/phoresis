@@ -421,6 +421,8 @@
 <script src="{% static 'gel_analyzer/js/viz/lane-strips.js' %}"></script>
 <script src="{% static 'gel_analyzer/js/shared/readout-charts.js' %}"></script>
 <script src="{% static 'gel_analyzer/js/shared/workbench-summary.js' %}"></script>
+<script src="{% static 'gel_analyzer/js/shared/workbench-menu.js' %}"></script>
+<script src="{% static 'gel_analyzer/js/shared/chromatogram-utils.js' %}"></script>
 <script src="{% static 'gel_analyzer/js/sample-comparison/comparison-kinds.js' %}"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
@@ -465,6 +467,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // Expose for debugging.
     window.sampleComparisonHandle = handle;
+    GelAnalyzer.Workbench.wireContextMenu(handle, { comparison: true });
     window.sampleComparisonKinds = kinds;
 });
 </script>

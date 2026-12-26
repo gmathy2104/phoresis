@@ -265,11 +265,13 @@
             this._styleAxes();
             this._updateProfilesWithZoom(xScale, yScale);
             this._updatePeaksWithZoom(xScale, yScale);
+            this.peakGroup.classed('many-peaks', this.peakDataMap.size > Math.max(50, this.width / 10));
+            global.GelAnalyzer.ChartUtils?.spacePeakLabels(this.peakGroup, this.width, this.height, 'sampleId', this.state.selectedSampleId);
             if (this.zoomUi) this.zoomUi.setZoomed(zoomed);
         }
 
         _drawYAxis(yScale) {
-            const count = Math.max(2, Math.min(10, Math.floor(this.height / 26)));
+            const count = Math.max(2, Math.min(18, Math.floor(this.height / 26)));
             this.yAxisGroup.call(d3.axisLeft(yScale).ticks(count));
         }
 
@@ -281,7 +283,7 @@
                         .tickFormat(d => `${d}`)
                 );
             } else {
-                const count = Math.max(2, Math.min(10, Math.floor(this.width / 52)));
+                const count = Math.max(2, Math.min(20, Math.floor(this.width / 52)));
                 this.xAxisGroup.call(d3.axisBottom(xScale).ticks(count));
             }
         }
@@ -718,6 +720,8 @@
                 if (band.estimated_mw_kda) {
                     this.peakGroup.append('text')
                         .attr('class', 'peak-mw-label')
+                        .attr('data-sample-id', sampleId)
+                        .attr('pointer-events', 'none')
                         .attr('x', this.xScale(closestPoint.x))
                         .attr('y', this.yScale(closestPoint.y) - 12)
                         .attr('text-anchor', 'middle')
@@ -944,6 +948,7 @@
 
             // Update legend selection
             this._updateLegendSelection(sampleId);
+            global.GelAnalyzer.ChartUtils?.spacePeakLabels(this.peakGroup, this.width, this.height, 'sampleId', sampleId);
         }
 
         _updateLegendSelection(sampleId) {

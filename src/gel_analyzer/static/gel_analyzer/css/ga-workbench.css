@@ -746,11 +746,63 @@ body.ga-minimal {
 }
 
 .dm-app .ga-wb-title {
-    font-size: clamp(0.9375rem, 0.75rem + 0.25vw, 1.25rem);
+    font-size: var(--dm-page-size);
 }
 .dm-app :is(.ga-wb-btn, .ga-wb-select, .ga-wb-crumbs, .ga-wb-label) {
     font-size: var(--dm-data-size);
 }
 .dm-app :is(.ga-wb-card-label, .ga-wb-card-sub, .ga-wb-hint) {
     font-size: var(--dm-caption-size);
+}
+
+/* Render outside the scrolling panels and above their magnified view. */
+.ga-wb-context {
+    position: fixed;
+    z-index: 20000;
+    width: min(15rem, 100vw - 12px);
+    max-height: calc(100dvh - 12px);
+    overflow: auto;
+    overscroll-behavior: contain;
+    box-sizing: border-box;
+    padding: 4px;
+    background: var(--ga-wb-surface);
+    color: var(--ga-wb-text);
+    border: 1px solid var(--ga-wb-border-2);
+    border-radius: 9px;
+    box-shadow: 0 8px 26px rgb(0 0 0 / 28%);
+    font: 500 0.8125rem/1.35 system-ui, sans-serif;
+}
+.ga-wb-context > div {
+    padding: 5px 9px 7px;
+    margin-bottom: 3px;
+    font-weight: 600;
+    color: var(--ga-wb-muted);
+    border-bottom: 1px solid var(--ga-wb-border);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.ga-wb-context button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 9px;
+    width: 100%;
+    min-height: 32px;
+    background: transparent;
+    border: 0;
+    border-radius: 5px;
+    text-align: left;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+.ga-wb-context button i { color: var(--ga-wb-accent-text); }
+.ga-wb-context button:is(:hover, :focus-visible) {
+    background: var(--ga-wb-accent-soft);
+    color: var(--ga-wb-accent-text);
+}
+.ga-wb-context button:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -2px;
 }

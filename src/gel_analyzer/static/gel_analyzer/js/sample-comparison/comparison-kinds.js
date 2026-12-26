@@ -211,7 +211,7 @@
             host.className = 'ga-cmp-strips';
             panel.appendChild(host);
             const kind = activeKey ? kindByKey(activeKey) : null;
-            strips = LaneStrips.mount(host, { strips: stripsOf(current.getState(), kind), kind: kind ? kind.label : '' });
+            strips = LaneStrips.mount(host, { fitPanel: true, strips: stripsOf(current.getState(), kind), kind: kind ? kind.label : '' });
 
             const cropControls = actions.querySelectorAll('[data-ga-control]');
             const apply = () => {

@@ -190,7 +190,8 @@
             // Add column for each sample
             samples.forEach(sample => {
                 const isSelected = sample.sampleId === this.state.selectedSampleId;
-                html += `<th class="sample-col${isSelected ? ' selected-column' : ''}" data-sample-id="${sample.sampleId}" style="border-top: 3px solid ${sample.color}; cursor: pointer;">${escapeHtml(sample.label || 'Sample')}</th>`;
+                const heading = (sample.label || 'Sample').replace(/^Lane (\d+): /, 'L$1 · ');
+                html += `<th class="sample-col${isSelected ? ' selected-column' : ''}" data-sample-id="${sample.sampleId}" title="${escapeHtml(sample.label || 'Sample')}" style="border-top: 3px solid ${sample.color}; cursor: pointer;">${escapeHtml(heading)}</th>`;
             });
 
             html += `<th>Δ%</th></tr>`;
@@ -224,7 +225,7 @@
                     parts.push(`<span class="meta-label">${escapeHtml(load)} µg${escapeHtml(typeLabel)}</span>`);
                 }
 
-                html += `<th class="sample-col${colClass}" data-sample-id="${sample.sampleId}">${parts.join('') || '<span class="meta-label" style="opacity:0.3">—</span>'}</th>`;
+                html += `<th class="sample-col${colClass}" data-sample-id="${sample.sampleId}">${parts.join('') || '<span class="meta-empty" style="opacity:0.3">—</span>'}</th>`;
             });
             html += `<th></th>`; // Δ% column placeholder
             html += `</tr>`;

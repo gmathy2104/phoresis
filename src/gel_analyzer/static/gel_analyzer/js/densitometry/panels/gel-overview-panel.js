@@ -492,24 +492,22 @@
             this.canvas.addEventListener('mousemove', (e) => this._onMouseMove(e));
         }
 
-        /**
-         * Handle canvas click.
-         */
+        // Hit testing is shared by the primary click and the context menu.
+        // Looking up a target must not change the selection.
+        itemAt(event) {
+            const point = this._canvasToImage(this._getCanvasPoint(event));
+            const band = this._getBandAtPoint(point);
+            return band ? { band } : { lane: this._getLaneAtPoint(point) };
+        }
+
         _onClick(event) {
             if (!this.canvas) return;
-
-            const point = this._getCanvasPoint(event);
-            const imagePoint = this._canvasToImage(point);
-
-            // Check if clicked on a band
-            const band = this._getBandAtPoint(imagePoint);
+            const { band, lane } = this.itemAt(event);
             if (band) {
                 this.state.selectBand(band.id);
                 return;
             }
 
-            // Check if clicked on a lane
-            const lane = this._getLaneAtPoint(imagePoint);
             if (lane) {
                 this.state.selectLane(lane.id);
                 return;
@@ -684,6 +682,7 @@
                 : null;
 
             const G = GelAnalyzer.LaneGeometry;
+            const labels = [];
 
             lanes.forEach(lane => {
                 if (!lane.bbox && !lane.outline) return;
@@ -740,15 +739,22 @@
                 tracePath();
                 ctx.stroke();
 
-                // Lane number label
-                const label = `L${lane.lane_number}`;
-                ctx.fillStyle = '#fff';
+                labels.push({ topLeft, isReference, isSelected, label: `L${lane.lane_number}` });
+            });
+
+            // Draw labels last. On narrow gels leave room for the selected lane
+            // and reference, then show as many other numbers as fit.
+            const occupied = [];
+            labels.sort((a, b) => Number(b.isSelected || b.isReference) - Number(a.isSelected || a.isReference));
+            labels.forEach(({ topLeft, isReference, label }) => {
                 ctx.font = '12px sans-serif';
-                ctx.fillText(
-                    label,
-                    topLeft.x + 5,
-                    topLeft.y + 15
-                );
+                const x = topLeft.x + 5;
+                const y = topLeft.y + 15;
+                const end = x + ctx.measureText(label).width + 3;
+                if (occupied.some(p => Math.abs(p.y - y) < 14 && p.x < end && p.end > x)) return;
+                occupied.push({ x, y, end });
+                ctx.fillStyle = '#fff';
+                ctx.fillText(label, x, y);
 
                 // "REF" tag under the label, inside the lane: right of the label it ran over the next
                 // lane's number on a gel with narrow lanes

@@ -585,15 +585,18 @@
         c.removeEventListener('focusout', leave);
       });
 
-      // A width change redraws (a tile drawn while hidden draws when shown); a height change does not.
+      // Standalone comparison also resizes with the horizontal divider.
       var frame = 0;
-      this._observe(c, () => {
+      this._panel = this.options.fitPanel;
+      var resize = () => {
         if (frame) cancelAnimationFrame(frame);
         frame = requestAnimationFrame(() => {
           frame = 0;
-          if (c.clientWidth !== this._width) this.render();
+          if (c.clientWidth !== this._width || (this._panel && this._height !== this._panel.clientHeight)) this.render();
         });
-      });
+      };
+      this._observe(c, resize);
+      if (this._panel && c !== this._panel) this._observe(this._panel, resize);
       var themeTimer = 0;
       this._onWindow('dsh:themechange', () => {
         clearTimeout(themeTimer);
@@ -774,6 +777,7 @@
       var o = this.options;
       var strips = Array.isArray(o.strips) ? o.strips : [];
       this._width = width;
+      if (this._panel) this._height = this._panel.clientHeight;
       clear(this._drawDefs);
       clear(this._body);
       this._keys = new Set();
@@ -806,6 +810,16 @@
         var side = cals.length && uncals.length && width - groupW - BODY_GAP >= NARROW;
         var mainW = side ? width - groupW - BODY_GAP : width;
         var Hp = mainW >= NARROW ? 300 : 260;
+        if (this._panel && !cals.length) {
+          // The comparison grid uses a 6px gap. Leave room for the notice,
+          // then fit whole rows with at least 180px of image when possible.
+          // Very short panels get one scrollable row with a 92px minimum.
+          var available = this._height - 72;
+          var rowChrome = HEAD_H + 2 + 52 + 6;  // title, footer and gap
+          var across = Math.max(1, Math.floor((width - UNCAL_PAD + 6) / (cardW + 6)));
+          var rows = Math.min(Math.ceil(uncals.length / across), Math.max(1, Math.floor(available / (180 + rowChrome))));
+          Hp = Math.min(Hp, Math.max(92, Math.floor(available / rows) - rowChrome));
+        }
         if (cals.length) this._drawMain(cals, mainW, Hp, notes);
         if (uncals.length) this._drawUncal(uncals, side ? groupW : width, Hp, !side && cals.length > 0, !cals.length, notes);
       }
@@ -833,7 +847,8 @@
       var handle = Viz.mount(containerEl, {
         panelDefs: [{ name: 'strips', PanelClass: LaneStripsPanel, containerClass: 'ga-lst' }],
         eventBus: cfg.eventBus,
-        options: { strips: cfg.strips || [], kind: cfg.kind || '', showProfiles: cfg.showProfiles !== false },
+        options: { strips: cfg.strips || [], kind: cfg.kind || '', showProfiles: cfg.showProfiles !== false,
+          fitPanel: cfg.fitPanel ? containerEl : null },
       });
       // Viz.mount attaches the root after the panels' init(): the width is only measurable now.
       handle.getPanel('strips').render();
