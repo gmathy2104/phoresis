@@ -9,6 +9,19 @@ the administrator, typically `https://phoresis.local/` on the local network. Sig
 your email or username and complete the second factor if requested. No Python, Docker,
 Git LFS or NVIDIA card is required on the PC or Mac you use to connect.
 
+## What's new in 1.6.0
+
+[Compare 1.5.0 and 1.6.0](docs/releases/1.6.0.md) for a side-by-side summary,
+screenshots of the three workbenches and upgrade notes for existing installations.
+
+- **Annotation** moves the desktop tools to the left. Band previews use outlines.
+  The editor can run Meta SAM 2.1 on a saved band in the browser.
+- **Densitometry and comparison** show more rows and lanes on larger displays.
+  Expand a panel and choose **Alongside** to keep a second view in sync. In
+  comparison, **Pin trace** keeps a profile visible while you select another lane.
+- All three workbenches offer right-click actions. The lane, band and outline
+  tools report their execution time and whether they used WebGPU or the CPU.
+
 ## Where the work happens
 
 | On the server | In the browser on each computer |

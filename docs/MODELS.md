@@ -82,8 +82,20 @@ The outline is a proposal and may be inaccurate. The worker keeps features for t
 to handle another request. It releases the encoder after use and ends after a minute of
 inactivity following a review. Closing a running preview stops the worker. No separate image
 embedding request or inference service is needed. Old saved polygons and their source labels
-remain readable. Integrations using the retired embeddings or bulk polygon endpoints must
-use the normal per-band edit API. See [the editor guide](../src/gel_analyzer/static/gel_analyzer/js/gel-viewer/README.md).
+remain readable. See [the editor guide](../src/gel_analyzer/static/gel_analyzer/js/gel-viewer/README.md).
+
+## Integration changes for SAM 2
+
+Phoresis 1.6.0 removed two editor routes when it replaced MobileSAM with SAM 2.1.
+Existing installations using only the Phoresis interface need no data conversion.
+
+| Route removed in 1.6.0 | What to change when upgrading |
+|---|---|
+| `GET` or `POST /api/analyses/<uuid>/sam-embeddings/` | Remove the request. The browser now prepares image features locally. There is no replacement server endpoint for embeddings. |
+| `PUT /api/bands/bulk-update-polygons/` | Save each accepted outline with the existing [band edit handler](../src/gel_analyzer/views/api.py) at `PUT /api/bands/<uuid>/`. See the [current routes](../src/gel_analyzer/urls.py). |
+
+These edits still use a signed-in session, CSRF protection and the usual edit permissions.
+See [the full 1.6.0 overview](releases/1.6.0.md) for the corresponding interface changes.
 
 ## Verify and troubleshoot
 
