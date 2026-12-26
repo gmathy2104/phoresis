@@ -33,6 +33,7 @@
 
             // Legend state
             this.legendCollapsed = false;
+            this.legendToggled = false;
             this.legendContainer = null;
 
             // D3 elements
@@ -111,11 +112,22 @@
             }
         }
 
+        _plotWidth(width) {
+            // Reserve a gutter for the sample list on desktop. Narrow tiles
+            // and embedded dashboards keep their overlay and full plot width.
+            const docked = width >= 720 && this.contentElement.closest('.ga-cmp-app');
+            const gutter = docked ? (this.legendCollapsed ? 44 : 208) : 0;
+            return width - this.margin.left - this.margin.right - gutter;
+        }
+
         _createChart() {
             this.contentElement.innerHTML = '';
 
             const rect = this.contentElement.getBoundingClientRect();
-            this.width = rect.width - this.margin.left - this.margin.right;
+            if (!this.legendToggled && this.contentElement.closest('.ga-cmp-app')) {
+                this.legendCollapsed = rect.width < 720;
+            }
+            this.width = this._plotWidth(rect.width);
             this.height = rect.height - this.margin.top - this.margin.bottom;
 
             if (this.width <= 0 || this.height <= 0) {
@@ -249,11 +261,16 @@
             }
             this.xScaleZoomed = xScale;
             this._drawXAxis(xScale);
-            this.yAxisGroup.call(d3.axisLeft(yScale));
+            this._drawYAxis(yScale);
             this._styleAxes();
             this._updateProfilesWithZoom(xScale, yScale);
             this._updatePeaksWithZoom(xScale, yScale);
             if (this.zoomUi) this.zoomUi.setZoomed(zoomed);
+        }
+
+        _drawYAxis(yScale) {
+            const count = Math.max(2, Math.min(10, Math.floor(this.height / 26)));
+            this.yAxisGroup.call(d3.axisLeft(yScale).ticks(count));
         }
 
         _drawXAxis(xScale) {
@@ -264,7 +281,8 @@
                         .tickFormat(d => `${d}`)
                 );
             } else {
-                this.xAxisGroup.call(d3.axisBottom(xScale));
+                const count = Math.max(2, Math.min(10, Math.floor(this.width / 52)));
+                this.xAxisGroup.call(d3.axisBottom(xScale).ticks(count));
             }
         }
 
@@ -473,7 +491,7 @@
             this.yScaleOriginal = this.yScale.copy();
 
             this._drawXAxis(this.xScale);
-            this.yAxisGroup.call(d3.axisLeft(this.yScale));
+            this._drawYAxis(this.yScale);
             this._styleAxes();
 
             this._updateXAxisLabel();
@@ -751,6 +769,7 @@
         }
 
         _toggleLegend() {
+            this.legendToggled = true;
             this.legendCollapsed = !this.legendCollapsed;
             this.legendContainer.classList.toggle('collapsed', this.legendCollapsed);
 
@@ -758,6 +777,9 @@
             const icon = toggleBtn.querySelector('i');
             icon.className = `bi bi-chevron-${this.legendCollapsed ? 'left' : 'right'}`;
             toggleBtn.title = this.legendCollapsed ? 'Show legend' : 'Hide legend';
+            const focused = document.activeElement === toggleBtn;
+            this._handleResize();
+            if (focused) this.legendContainer.querySelector('.dm-legend-toggle').focus({ preventScroll: true });
         }
 
         _calculateLegendWidth(profiles) {
@@ -793,7 +815,7 @@
             this.legendContainer.style.display = '';
 
             const legendWidth = this._calculateLegendWidth(profiles);
-            this.legendContainer.style.width = this.legendCollapsed ? '' : `${legendWidth}px`;
+            this.legendContainer.style.width = `${legendWidth}px`;
 
             profiles.forEach(p => {
                 const isVisible = this._isTraceVisible(p.sampleId);
@@ -969,7 +991,7 @@
             const rect = this.contentElement.getBoundingClientRect();
             if (rect.width === 0 || rect.height === 0) return;
 
-            const newWidth = rect.width - this.margin.left - this.margin.right;
+            const newWidth = this._plotWidth(rect.width);
             const newHeight = rect.height - this.margin.top - this.margin.bottom;
 
             if (Math.abs(newWidth - this.width) < 5 && Math.abs(newHeight - this.height) < 5) {

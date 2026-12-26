@@ -711,3 +711,46 @@ body.ga-minimal {
 .ga-wb-unit {
     color: var(--ga-wb-faint);
 }
+
+/* Screen-sized workbenches only. Leave room for actions alongside long names. */
+@media (min-width: 960px) {
+    .dm-app .ga-wb-crumbs {
+        max-width: 18vw;
+    }
+    .dm-app .ga-wb-crumbs a:first-child {
+        flex-shrink: 0;
+    }
+    .dm-app .ga-wb-title {
+        flex: 0 1 auto;
+        max-width: 30vw;
+    }
+    #densitometry-app .ga-wb-title {
+        flex: 1 1 10rem;
+    }
+}
+@media (min-width: 960px) and (max-height: 800px) {
+    .dm-app .ga-wb-bar {
+        padding: 4px 10px;
+        gap: 4px;
+    }
+    .dm-app .ga-wb-row--cmd {
+        padding-top: 4px;
+    }
+    .dm-app .ga-wb-card {
+        min-width: 6rem;
+        padding: 4px 8px;
+    }
+    .dm-app .ga-wb-checks {
+        flex-basis: 18rem;
+    }
+}
+
+.dm-app .ga-wb-title {
+    font-size: clamp(0.9375rem, 0.75rem + 0.25vw, 1.25rem);
+}
+.dm-app :is(.ga-wb-btn, .ga-wb-select, .ga-wb-crumbs, .ga-wb-label) {
+    font-size: var(--dm-data-size);
+}
+.dm-app :is(.ga-wb-card-label, .ga-wb-card-sub, .ga-wb-hint) {
+    font-size: var(--dm-caption-size);
+}

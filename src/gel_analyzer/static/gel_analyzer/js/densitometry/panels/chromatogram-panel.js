@@ -77,8 +77,8 @@
             this.resizeTimeout = null;
 
             // Legend state
-            // On a phone the legend would cover the plot: off by default there, one tap on its toggle away.
-            this.legendVisible = !(window.matchMedia && window.matchMedia('(max-width: 700px)').matches);
+            // Auto-fit until the user explicitly chooses to show or hide it.
+            this.legendVisible = null;
 
             // Annotation visibility states
             this.showBoundaries = true;
@@ -518,7 +518,7 @@
             this.xAxisGroup.call(
                 this._isLogScale(newXScale)
                     ? d3.axisBottom(newXScale).ticks(8, '.0f').tickFormat(d => `${d}`)
-                    : d3.axisBottom(newXScale)
+                    : d3.axisBottom(newXScale).ticks(this._horizontalTicks())
             );
 
             // Update line using fixed Y scale
@@ -795,9 +795,10 @@
                         .tickFormat(d => `${d}`)
                 );
             } else {
-                this.xAxisGroup.call(d3.axisBottom(this.xScale));
+                this.xAxisGroup.call(d3.axisBottom(this.xScale).ticks(this._horizontalTicks()));
             }
-            this.yAxisGroup.call(d3.axisLeft(this.yScale));
+            const verticalTicks = Math.max(2, Math.min(10, Math.floor(this.height / 26)));
+            this.yAxisGroup.call(d3.axisLeft(this.yScale).ticks(verticalTicks));
 
             // Update axis label
             if (this.xAxisLabel) {
@@ -1111,6 +1112,14 @@
             }
         }
 
+        _horizontalTicks() {
+            return Math.max(2, Math.min(10, Math.floor(this.width / 52)));
+        }
+
+        _showLegend() {
+            return this.legendVisible ?? (this.width >= 480 && this.height >= 170);
+        }
+
         /**
          * Render the chart legend.
          */
@@ -1120,9 +1129,9 @@
             this.legendGroup.selectAll('*').remove();
 
             // Set visibility based on state
-            this.legendGroup.attr('display', this.legendVisible ? 'block' : 'none');
-
-            if (!this.legendVisible) return;
+            const visible = this._showLegend();
+            this.legendGroup.attr('display', visible ? 'block' : 'none');
+            if (!visible) return;
 
             // The peaks' colours, as the gel's readout reads them (the roles come from the server).
             const readout = this.state && this.state.readoutAssay ? this.state.readoutAssay.readout : null;
@@ -1153,12 +1162,15 @@
                 { color: '#dc2626', label: 'Peak max (MW)', type: 'peakmax' },
             ];
 
-            // Background rect for readability — sized to fit all items; the theme's surface.
+            // A manually opened legend can span columns on shallow plots.
+            const columns = Math.min(Math.max(1, Math.floor(this.width / 172)),
+                Math.ceil(items.length / Math.max(1, Math.floor((this.height - 16) / 18))));
+            const rows = Math.ceil(items.length / columns);
             this.legendGroup.append('rect')
                 .attr('x', -8)
                 .attr('y', -8)
-                .attr('width', 172)
-                .attr('height', items.length * 18 + 12)
+                .attr('width', columns * 172)
+                .attr('height', rows * 18 + 12)
                 .attr('fill', this.colors.legendBg)
                 .attr('fill-opacity', 0.94)
                 .attr('stroke', this.colors.legendBorder)
@@ -1166,11 +1178,13 @@
                 .attr('rx', 4);
 
             items.forEach((item, i) => {
-                const y = i * 18;
+                const y = (i % rows) * 18;
+                const cell = this.legendGroup.append('g')
+                    .attr('transform', `translate(${Math.floor(i / rows) * 172},0)`);
 
                 if (item.type === 'line') {
                     // Solid line swatch for profile
-                    this.legendGroup.append('line')
+                    cell.append('line')
                         .attr('x1', 0)
                         .attr('y1', y + 7)
                         .attr('x2', 14)
@@ -1179,7 +1193,7 @@
                         .attr('stroke-width', 2);
                 } else if (item.type === 'dashed') {
                     // Dashed line swatch for boundaries
-                    this.legendGroup.append('line')
+                    cell.append('line')
                         .attr('x1', 0)
                         .attr('y1', y + 7)
                         .attr('x2', 14)
@@ -1191,7 +1205,7 @@
                     // Dashed vertical line + ▼ glyph swatch — matches the
                     // dashed rendering in renderPeakMaxMarker so the legend
                     // mirrors what's drawn on the chart.
-                    this.legendGroup.append('line')
+                    cell.append('line')
                         .attr('x1', 7)
                         .attr('y1', y + 2)
                         .attr('x2', 7)
@@ -1200,13 +1214,13 @@
                         .attr('stroke-width', 1.25)
                         .attr('stroke-dasharray', '3,3')
                         .attr('opacity', 0.7);
-                    this.legendGroup.append('path')
+                    cell.append('path')
                         .attr('d', 'M -4,0 L 4,0 L 0,5 Z')
                         .attr('transform', `translate(7, ${y + 2})`)
                         .attr('fill', item.color);
                 } else {
                     // Rectangle swatch for areas/peaks
-                    this.legendGroup.append('rect')
+                    cell.append('rect')
                         .attr('x', 0)
                         .attr('y', y)
                         .attr('width', 14)
@@ -1217,7 +1231,7 @@
                 }
 
                 // Label
-                this.legendGroup.append('text')
+                cell.append('text')
                     .attr('x', 20)
                     .attr('y', y + 11)
                     .attr('font-size', '11px')
@@ -1268,7 +1282,7 @@
                     id: 'legend-toggle-btn',
                     icon: 'bi-list-ul',
                     title: 'Toggle Legend',
-                    active: this.legendVisible,
+                    active: this._showLegend(),
                     handler: () => this._toggleLegend()
                 },
                 {
@@ -1371,7 +1385,7 @@
          * Toggle legend visibility.
          */
         _toggleLegend() {
-            this.legendVisible = !this.legendVisible;
+            this.legendVisible = !this._showLegend();
 
             // Update button state
             const toggleBtn = this.container.querySelector('#legend-toggle-btn');
@@ -1380,10 +1394,7 @@
                 toggleBtn.setAttribute('data-tooltip', this.legendVisible ? 'Hide Legend' : 'Show Legend');
             }
 
-            // Update legend display
-            if (this.legendGroup) {
-                this.legendGroup.attr('display', this.legendVisible ? 'block' : 'none');
-            }
+            this._renderLegend();
         }
 
         /**

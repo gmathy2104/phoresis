@@ -657,11 +657,13 @@
     border-radius: 4px;
     font-size: 0.875rem;
     position: relative;
-    min-width: 250px;
+    box-sizing: border-box;
+    max-width: min(24rem, 100vw - 32px);
+    overflow-wrap: anywhere;
 }
 
 .dm-message-container .alert-success {
-    background-color: rgba(34, 197, 94, 0.9);
+    background-color: #15803d;
     color: white;
 }
 
@@ -713,7 +715,7 @@
     border: 1px solid rgba(255, 193, 7, 0.6);
     border-left: 4px solid #f59e0b;
     border-radius: 4px;
-    color: #92400e;
+    color: var(--dm-text-primary);
     font-size: 0.875rem;
 }
 
@@ -1132,6 +1134,13 @@ body.dm-splitter-dragging-v * {
 .dm-panel-header [data-tooltip]::after {
     bottom: auto;
     top: calc(100% + 6px);
+}
+
+/* A wrapped last button can sit flush against the edge of the chart. */
+#chromatogram-panel .dm-panel-actions > [data-tooltip]:nth-last-child(-n+4)::after {
+    left: auto;
+    right: 0;
+    transform: none;
 }
 
 .dm-panel-header [data-tooltip]::before {
@@ -2019,8 +2028,9 @@ body.dm-splitter-dragging-v * {
     }
 }
 
-/* Tablet landscape */
-@media (max-width: 1024px) {
+/* Smaller tablets have a single column. At laptop widths keep both
+   panels side by side, including a 1280px screen at 125% zoom. */
+@media (max-width: 959px) {
     .dm-panel-row {
         flex-direction: column;
     }
@@ -2245,6 +2255,22 @@ body.dm-splitter-dragging-v * {
     to { opacity: 1; }
 }
 
+/* Let the body shrink first. Keep both sets of actions in view even with
+   browser chrome, increased text size or a long list of report sections. */
+.dm-modal-overlay > .dm-modal {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    max-height: 92vh;
+    max-height: 92dvh;
+}
+
+.dm-modal-header,
+.dm-modal-footer,
+.dm-report-footer {
+    flex-shrink: 0;
+}
+
 .dm-modal {
     background: linear-gradient(180deg, var(--dm-bg-panel-header) 0%, var(--dm-bg-panel) 100%);
     border: 1px solid var(--dm-border-light);
@@ -2281,6 +2307,9 @@ body.dm-splitter-dragging-v * {
 }
 
 .dm-modal-body {
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
     padding: 0 24px 24px;
     text-align: center;
 }
@@ -2930,6 +2959,9 @@ body.dm-splitter-dragging-v * {
    ============================================================================ */
 
 .dm-chart-legend-panel {
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100% - 16px);
     position: absolute;
     top: 8px;
     right: 8px;
@@ -2997,6 +3029,8 @@ body.dm-splitter-dragging-v * {
 }
 
 .dm-legend-content {
+    overflow-y: auto;
+    overscroll-behavior: contain;
     padding: 8px;
     display: flex;
     flex-direction: column;
@@ -3295,8 +3329,7 @@ body.dm-splitter-dragging-v * {
 
 .dm-how-body {
     text-align: left;
-    max-height: 70vh;
-    overflow-y: auto;
+    max-height: min(70vh, 42rem);
     padding: 0 28px 24px;
 }
 
@@ -3320,7 +3353,7 @@ body.dm-splitter-dragging-v * {
 }
 
 /* Step cards */
-.dm-step {
+.dm-how-body .dm-step {
     background: var(--dm-bg-input);
     border: 1px solid var(--dm-border-color);
     border-radius: 8px;
@@ -3587,10 +3620,58 @@ body.dm-splitter-dragging-v * {
 /* ────────────────────────────────────────────────────────────────
    Report Configuration Modal
    The ONE copy of the .dm-report-* rules: the densitometry page loads only this file, the
-   comparison page loads it before comparison.css (which keeps its #report-config-modal frame).
+   comparison page loads it before comparison.css.
    Colours are --dm-* tokens: a second copy, tokenised on 2026-10-12 while this one kept its
    literal whites, left the densitometry modal white on white by day (2026-10-16).
    ──────────────────────────────────────────────────────────────── */
+
+#report-config-modal .dm-modal {
+    max-width: 540px;
+    width: 95%;
+}
+
+#report-config-modal .dm-modal-header {
+    position: relative;
+    padding: 20px 24px 16px;
+    border-bottom: 1px solid var(--dm-line-8);
+    background: var(--dm-shade-15);
+    border-radius: 12px 12px 0 0;
+}
+
+#report-config-modal .dm-modal-header h3 {
+    margin: 0;
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: var(--dm-fg-100);
+}
+
+#report-config-modal .dm-modal-close {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    background: var(--dm-wash-5);
+    border: 1px solid var(--dm-line-10);
+    color: var(--dm-fg-60);
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.2rem;
+    line-height: 1;
+    transition: all 0.15s;
+}
+
+#report-config-modal .dm-modal-close:hover {
+    background: var(--dm-wash-10);
+    color: var(--dm-fg-100);
+}
+
+#report-config-modal .dm-modal-body {
+    padding: 20px 24px;
+}
 
 .dm-report-field-group {
     margin-bottom: 18px;
@@ -4204,6 +4285,8 @@ body.dm-splitter-dragging-v * {
     display: flex;
     flex-direction: column;
     max-height: 92vh;
+    max-height: 92dvh;
+    box-sizing: border-box;
     overflow: hidden;
     animation: dm-slide-in 0.2s ease-out;
 }
@@ -4289,7 +4372,7 @@ body.dm-splitter-dragging-v * {
 #quantification-modal .dm-modal-grid--2x2 {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-auto-rows: minmax(220px, auto);
+    grid-auto-rows: minmax(200px, auto);
     gap: 14px;
 }
 
@@ -4312,10 +4395,15 @@ body.dm-splitter-dragging-v * {
     color: var(--dm-text-primary);
 }
 
-#quantification-modal .dm-modal-cell canvas {
-    width: 100%;
-    height: auto;
+#quantification-modal .dm-curve-frame {
+    position: relative;
+    flex: 1 1 clamp(160px, 30dvh, 320px);
+    min-height: 140px;
     max-height: 320px;
+}
+#quantification-modal .dm-curve-frame canvas {
+    position: absolute;
+    inset: 0;
 }
 
 #quantification-modal .dm-modal-stats {
@@ -4521,6 +4609,7 @@ body.dm-splitter-dragging-v * {
     bottom: 16px;
 }
 #densitometry-app .dm-panel-header {
+    box-sizing: border-box;
     min-height: 40px;
     padding: 4px 10px 4px 12px;
     background-color: var(--dm-bg-panel);
@@ -4529,7 +4618,7 @@ body.dm-splitter-dragging-v * {
     display: inline-flex;
     align-items: center;
     gap: 7px;
-    font-size: calc(12px * var(--pdd-font-scale, 1));
+    font-size: calc(var(--dm-data-size) * var(--pdd-font-scale, 1));
     font-weight: 600;
     white-space: nowrap;
     color: var(--dm-text-primary);
@@ -4562,7 +4651,7 @@ body.dm-splitter-dragging-v * {
     border-bottom: 2px solid transparent;
     border-radius: 0;
     color: var(--dm-text-secondary);
-    font-size: calc(11.5px * var(--pdd-font-scale, 1));
+    font-size: calc(var(--dm-data-size) * var(--pdd-font-scale, 1));
 }
 #densitometry-app .dm-view-btn:hover {
     color: var(--dm-text-primary);
@@ -4894,7 +4983,7 @@ body.dm-splitter-dragging-v * {
 .dm-lane-picker {
     display: none;
 }
-@media (max-width: 700px) {
+@media (max-width: 959px) {
     #densitometry-app {
         height: auto;
         min-height: 100vh;
@@ -4953,7 +5042,7 @@ body.dm-splitter-dragging-v * {
         overflow: auto;
     }
 }
-@media (max-width: 700px) {
+@media (max-width: 959px) {
     #densitometry-app .dm-panel-header {
         flex-wrap: wrap;
     }
@@ -4970,10 +5059,136 @@ body.dm-splitter-dragging-v * {
         max-width: 100%;
     }
 }
-@media (max-width: 700px) {
+@media (max-width: 959px) {
+    #densitometry-app .dm-panel-actions {
+        flex-wrap: wrap;
+    }
     #densitometry-app #chromatogram-panel .dm-panel-actions,
     #densitometry-app #chromatogram-panel .dm-view-toggle {
         min-width: 0;
         max-width: 100%;
+    }
+}
+
+/* Bound type by CSS viewport width, leaving user zoom and embedded
+   dashboard font preferences alone. */
+.dm-app {
+    --dm-data-size: clamp(0.75rem, 0.5rem + 0.3vw, 1rem);
+    --dm-caption-size: clamp(0.6875rem, 0.5rem + 0.23vw, 0.875rem);
+}
+.dm-app .dm-chromatogram-svg .tick text,
+.dm-app .dm-chromatogram-svg .chart-legend text,
+.dm-app .dm-lanes-table th,
+.dm-app .dm-lanes-toggle button {
+    font-size: var(--dm-caption-size);
+}
+.dm-app .dm-chromatogram-svg :is(.x-axis-label, .y-axis-label),
+.dm-app .dm-lanes-table,
+.dm-app .dm-results-table,
+.dm-app .dm-legend-label {
+    font-size: var(--dm-data-size);
+}
+
+/* Workbench only. The same widgets can be embedded in other dashboards.
+   Let the canvas size itself to the row instead of spilling over its splitter. */
+#densitometry-app .dm-panel-gel-overview .dm-panel-content {
+    min-height: 0;
+}
+@media (min-width: 960px) {
+    :is(#densitometry-app, .ga-cmp-app) .dm-main {
+        overflow: auto;
+    }
+    :is(#densitometry-app, .ga-cmp-app) .dm-row-top {
+        min-height: 204px;
+    }
+    :is(#densitometry-app, .ga-cmp-app) .dm-row-bottom {
+        min-height: 158px;
+    }
+}
+
+/* Make room for the plot and table in a short desktop window. */
+@media (min-width: 960px) and (max-height: 800px) {
+    #densitometry-app .dm-stale-banner {
+        padding: 5px 10px;
+    }
+    #densitometry-app .dm-panel-header {
+        min-height: 36px;
+    }
+    #densitometry-app .dm-view-btn {
+        padding-inline: 5px;
+    }
+    #densitometry-app .dm-panel-btn {
+        padding-inline: 6px;
+    }
+}
+@media (min-width: 960px) and (max-width: 1100px) {
+    #densitometry-app .dm-stale-banner {
+        font-size: 0.8125rem;
+    }
+    #densitometry-app #chromatogram-panel .dm-panel-actions {
+        column-gap: 2px;
+    }
+    #densitometry-app #chromatogram-panel .dm-panel-btn {
+        padding-inline: 4px;
+    }
+}
+@media (min-width: 960px) and (max-height: 560px) {
+    :is(#densitometry-app, .ga-cmp-app) .dm-row-top {
+        min-height: 184px;
+    }
+    :is(#densitometry-app, .ga-cmp-app) .dm-row-bottom {
+        min-height: 148px;
+    }
+}
+
+@media (max-height: 800px) {
+    .dm-modal-header {
+        padding-block: 14px 10px;
+    }
+    .dm-modal-icon {
+        font-size: 1.75rem;
+        margin-bottom: 6px;
+    }
+    .dm-modal-title {
+        font-size: 1.125rem;
+    }
+    .dm-modal-footer, .dm-report-footer {
+        padding-block: 10px;
+    }
+    #report-config-modal .dm-modal-header {
+        padding-block: 14px;
+    }
+    #report-config-modal .dm-modal-close {
+        top: 10px;
+    }
+    .dm-report-format-card {
+        padding-block: 8px;
+    }
+    #quantification-modal .dm-modal-header {
+        padding-block: 10px;
+    }
+    #quantification-modal .dm-modal-grid {
+        padding: 10px 14px;
+        gap: 8px;
+    }
+}
+@media (max-width: 700px) {
+    #quantification-modal .dm-modal-header {
+        flex-wrap: wrap;
+        padding: 12px;
+        gap: 8px;
+    }
+    #quantification-modal .dm-modal-toolbar {
+        order: 1;
+        gap: 8px;
+    }
+    #report-config-modal .dm-modal-body {
+        padding-inline: 12px;
+    }
+    .dm-report-format-group {
+        gap: 4px;
+    }
+    .dm-report-format-card {
+        padding-inline: 2px;
     }
 }

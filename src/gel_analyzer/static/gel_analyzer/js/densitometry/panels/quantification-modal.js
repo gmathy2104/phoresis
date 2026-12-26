@@ -49,6 +49,14 @@
                 return;
             }
             this._wire();
+            // The frame is sized by the grid, independently of the canvas bitmap.
+            const frame = this.el.querySelector('.dm-curve-frame');
+            if (frame && global.ResizeObserver) {
+                this.curveObserver = new ResizeObserver(() => {
+                    if (!this.el.hidden && this.lastResult) this._renderCurve(this.lastResult);
+                });
+                this.curveObserver.observe(frame);
+            }
         }
 
         // -----------------------------------------------------------------
@@ -326,6 +334,10 @@
                 console.warn('[QuantificationModal] QuantificationCurveRenderer not loaded');
                 return;
             }
+            const frame = canvas.parentElement;
+            if (!frame.clientWidth || !frame.clientHeight) return;
+            canvas.dataset.cssWidth = frame.clientWidth;
+            canvas.dataset.cssHeight = frame.clientHeight;
             const showCtrlsEl = document.getElementById('qcm-show-controls-on-curve');
             const showCtrls = showCtrlsEl ? !!showCtrlsEl.checked : true;
             renderer.render(canvas, r, { showControls: showCtrls });
