@@ -354,3 +354,152 @@ def test_band_model_device(saved_grid, page):
     page.keyboard.press("Escape")
     assert proposals.count() == 0
     assert saved.is_visible()
+
+
+@pytest.fixture
+def workbenches(saved_grid):
+    """Populate both real views with synthetic chart data and a long table heading."""
+    from gel_analyzer.models import DensitometryResult, LaneDensitometrySummary
+
+    analysis, band = saved_grid
+    analysis.update_counts()
+    band.lane.sample_name = "Long sample name " * 3
+    band.lane.save(update_fields=["sample_name"])
+    DensitometryResult.objects.create(
+        band=band,
+        peak_center_y=590,
+        peak_amplitude=50,
+        peak_sigma=3,
+        fwhm=7,
+        integrated_area=120,
+        corrected_area=100,
+        fit_r_squared=0.99,
+        snr=10,
+        relative_percent_lane=100,
+        relative_percent_gel=100,
+    )
+    lanes = list(analysis.lanes.order_by("lane_number"))
+    for lane in lanes:
+        LaneDensitometrySummary.objects.create(
+            lane=lane,
+            band_count=int(lane.pk == band.lane_id),
+            profile_data={"y_positions": [0, 100, 300, 590, 640], "intensities": [5, 35, 18, 60, 12]},
+        )
+    return (
+        reverse("gel_analyzer:analysis_densitometry", args=[analysis.pk]),
+        reverse("gel_analyzer:sample_comparison") + "?lanes=" + ",".join(str(lane.pk) for lane in lanes),
+    )
+
+
+def test_workbench_layout(workbenches, page):
+    """1024×576 is the CSS viewport of a 720p display at 125% browser zoom."""
+    densitometry, comparison = workbenches
+    for url in workbenches:
+        page.set_viewport_size({"width": 1280, "height": 720})
+        assert page.goto(url).ok
+        if url == densitometry:
+            page.locator(".dm-lanes-table tbody tr").first.click()
+        page.locator(".dm-chromatogram-svg .tick text").first.wait_for()
+        for width, height in (
+            (1280, 720),
+            (1366, 768),
+            (1440, 900),
+            (1920, 1080),
+            (2560, 1440),
+            (3440, 1440),
+            (3840, 2160),
+            (960, 540),
+            (1024, 576),
+        ):
+            page.set_viewport_size({"width": width, "height": height})
+            page.wait_for_function("""() => {
+                const svg = document.querySelector('.dm-chromatogram-svg');
+                return svg && Math.abs(svg.getBoundingClientRect().height - svg.parentElement.clientHeight) < 3;
+            }""")
+            assert page.evaluate("""() => {
+                const panels = [...document.querySelectorAll('.dm-main .dm-panel')];
+                const rects = panels.map(p => p.getBoundingClientRect());
+                return document.documentElement.scrollWidth <= innerWidth && rects.length === 4 &&
+                    rects.every((a, i) => a.top >= 0 && a.bottom <= innerHeight + 1 &&
+                        panels[i].querySelector('.dm-panel-content').clientHeight >= 90 &&
+                        rects.slice(i + 1).every(b => a.right <= b.left || a.bottom <= b.top));
+            }"""), (url, width, height)
+            ticks = page.locator(".dm-chromatogram-svg .y-axis .tick text")
+            size = ticks.first.evaluate("el => parseFloat(getComputedStyle(el).fontSize)")
+            assert (14 if width == 3840 else 11) <= size <= 14
+            assert ticks.evaluate_all("""labels => {
+                const boxes = labels.map(e => e.getBoundingClientRect()).sort((a,b) => a.y - b.y);
+                return boxes.length >= 2 && boxes.every((b,i) => !i || b.y >= boxes[i-1].bottom);
+            }""")
+            if url == comparison:
+                assert page.locator(".dm-chart-legend-panel").evaluate("""legend => {
+                    const box = legend.getBoundingClientRect();
+                    const plot = legend.parentElement.querySelector('svg').getBoundingClientRect();
+                    return plot.right <= box.left && box.bottom <= plot.bottom;
+                }""")
+        if url == comparison:
+            page.locator(".dm-legend-toggle").click()
+            page.locator(".dm-chart-legend-panel.collapsed").wait_for()
+            page.locator(".dm-legend-toggle").click()
+            last = page.locator(".dm-legend-item").last
+            last.scroll_into_view_if_needed()
+            last.locator("button").click(trial=True)
+        else:
+            page.locator("#legend-toggle-btn").click()
+            page.locator(".chart-legend text").first.wait_for()
+
+        for width, height in ((820, 1180), (390, 844)):
+            page.set_viewport_size({"width": width, "height": height})
+            assert page.evaluate("""() => {
+                const panels = [...document.querySelectorAll('.dm-main .dm-panel')];
+                const boxes = panels.map(p => p.getBoundingClientRect()).sort((a,b) => a.top - b.top);
+                return document.documentElement.scrollWidth <= innerWidth && boxes.length === 4 &&
+                    boxes.every((b,i) => b.width > 0 && b.height > 0 && (!i || b.top >= boxes[i-1].bottom));
+            }""")
+
+
+def test_workbench_dialogs(workbenches, page):
+    densitometry, comparison = workbenches
+    for url, dialogs in (
+        (
+            densitometry,
+            (
+                ("#dm-more-btn", "#open-report-modal-btn", "#report-modal-cancel"),
+                ("#dm-more-btn", "#how-it-works-btn", "#how-it-works-ok-btn"),
+                ("#open-quantification-btn", "#quantification-modal .dm-btn[data-close]"),
+            ),
+        ),
+        (
+            comparison,
+            (
+                ("#save-comparison-btn", "#save-modal-close"),
+                ("#add-sample-btn", ".dm-gel-card", "#wizard-cancel-btn"),
+            ),
+        ),
+    ):
+        page.set_viewport_size({"width": 1280, "height": 720})
+        assert page.goto(url).ok
+        page.add_style_tag(content=".dm-modal, .dm-modal-card { animation: none !important }")
+        for actions in dialogs:
+            for action in actions[:-1]:
+                page.locator(action).first.click()
+            cancel = page.locator(actions[-1])
+            cancel.wait_for()
+            for width, height in ((1280, 720), (1024, 576), (3840, 2160)):
+                page.set_viewport_size({"width": width, "height": height})
+                assert cancel.evaluate("""button => {
+                    const card = button.closest('.dm-modal-card, .dm-modal');
+                    const r = card.getBoundingClientRect();
+                    const b = button.getBoundingClientRect();
+                    return r.top >= 0 && r.bottom <= innerHeight + 1 && r.left >= 0 && r.right <= innerWidth + 1
+                        && b.top >= r.top && b.bottom <= r.bottom && card.scrollWidth <= card.clientWidth + 1;
+                }"""), (actions, width, height)
+                if actions[0] == "#open-quantification-btn":
+                    page.wait_for_function("""() => {
+                        const canvas = document.querySelector('#qcm-curve-chart');
+                        const frame = canvas.parentElement;
+                        return canvas.dataset.cssWidth && canvas.clientWidth === frame.clientWidth
+                            && canvas.clientHeight === frame.clientHeight;
+                    }""")
+            cancel.click()
+            page.set_viewport_size({"width": 1280, "height": 720})

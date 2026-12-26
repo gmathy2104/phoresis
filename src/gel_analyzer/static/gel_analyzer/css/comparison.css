@@ -48,6 +48,7 @@
 }
 
 .dm-sample-card-title {
+    padding-right: 14px;
     font-weight: 600;
     font-size: 0.875rem;
     color: var(--dm-fg-100);
@@ -177,74 +178,6 @@
     border-color: var(--dm-line-30);
     color: var(--dm-fg-100);
 }
-
-/* --- Report Config Modal --- */
-
-#report-config-modal.dm-modal-overlay {
-    backdrop-filter: blur(4px);
-    animation: fadeIn 0.15s ease-out;
-}
-
-#report-config-modal .dm-modal {
-    max-width: 540px;
-    width: 95%;
-    max-height: 90vh;
-    min-height: auto;
-    background: linear-gradient(180deg, var(--dm-bg-panel-header) 0%, var(--dm-bg-panel) 100%);
-    border: 1px solid var(--dm-line-8);
-    box-shadow: 0 25px 80px rgba(0,0,0,0.6), 0 0 0 1px var(--dm-line-5) inset;
-    animation: slideIn 0.2s ease-out;
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-    border-radius: 12px;
-}
-
-#report-config-modal .dm-modal-header {
-    position: relative;
-    padding: 20px 24px 16px;
-    border-bottom: 1px solid var(--dm-line-8);
-    background: var(--dm-shade-15);
-    border-radius: 12px 12px 0 0;
-}
-
-#report-config-modal .dm-modal-header h3 {
-    margin: 0;
-    font-size: 1.1rem;
-    font-weight: 600;
-    color: var(--dm-fg-100);
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-}
-
-#report-config-modal .dm-modal-close {
-    position: absolute;
-    top: 16px;
-    right: 16px;
-    background: var(--dm-wash-5);
-    border: 1px solid var(--dm-line-10);
-    color: var(--dm-fg-60);
-    width: 28px;
-    height: 28px;
-    border-radius: 6px;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 1.2rem;
-    line-height: 1;
-    transition: all 0.15s;
-}
-
-#report-config-modal .dm-modal-close:hover {
-    background: var(--dm-wash-10);
-    color: var(--dm-fg-100);
-}
-
-#report-config-modal .dm-modal-body {
-    padding: 20px 24px;
-    overflow-y: auto;
-}
-
-/* The modal's contents (.dm-report-*) are styled once, in densitometry.css, which
-   _comparison_styles.html loads before this file; the densitometry page loads only that one. */
 
 @keyframes fadeIn {
     from { opacity: 0; }
@@ -912,7 +845,7 @@
 
 
 /* --- Panel Row Layout Fix (Comparison-specific) --- */
-/* The comparison view has 4 panels in 2 rows (all stacked vertically at ≤1024px).
+/* The comparison view has 4 panels in 2 rows (all stacked vertically below 960px).
    Top row: Gel Overview + Electropherogram
    Bottom row: Band Detail + Band Comparison
    Give top row more space so Electropherogram isn't squeezed. */
@@ -1370,6 +1303,7 @@
     width: calc(100vw - 48px);
     max-width: 1400px;
     height: calc(100vh - 48px);
+    height: calc(100dvh - 48px);
     max-height: 900px;
     display: flex;
     flex-direction: column;
@@ -1389,6 +1323,7 @@
     #sample-selector-modal .dm-modal {
         width: 100vw;
         height: 100vh;
+        height: 100dvh;
         max-width: none;
         max-height: none;
         border-radius: 0;
@@ -1603,8 +1538,8 @@
     font-size: 0.65rem;
     padding: 2px 6px;
     border-radius: 4px;
-    background: rgba(99, 102, 241, 0.2);
-    color: rgba(165, 180, 252, 0.9);
+    background: var(--ga-wb-info-bg);
+    color: var(--ga-wb-info);
     font-weight: 500;
 }
 
@@ -1629,11 +1564,11 @@
 }
 
 .dm-gel-stat.calibrated {
-    color: #22c55e;
+    color: var(--ga-wb-ok);
 }
 
 .dm-gel-stat.uncalibrated {
-    color: #ffc107;
+    color: var(--ga-wb-warn);
 }
 
 /* Loading and empty states */
@@ -1707,6 +1642,7 @@
 }
 
 .dm-gel-preview-title {
+    overflow-wrap: anywhere;
     font-size: 0.85rem;
     font-weight: 600;
     color: var(--dm-fg-100);
@@ -1825,6 +1761,8 @@
 
 .dm-lane-details {
     flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 
 .dm-lane-name {
@@ -1845,13 +1783,13 @@
     font-size: 0.65rem;
     padding: 2px 6px;
     border-radius: 4px;
-    background: rgba(34, 197, 94, 0.15);
-    color: rgba(134, 239, 172, 0.9);
+    background: var(--ga-wb-ok-bg);
+    color: var(--ga-wb-ok);
 }
 
 .dm-lane-tag.ladder {
-    background: rgba(249, 115, 22, 0.15);
-    color: rgba(251, 191, 36, 0.9);
+    background: var(--ga-wb-warn-bg);
+    color: var(--ga-wb-warn);
 }
 
 .dm-lane-status {
@@ -1862,11 +1800,11 @@
 }
 
 .dm-lane-status.calibrated {
-    color: #22c55e;
+    color: var(--ga-wb-ok);
 }
 
 .dm-lane-status.uncalibrated {
-    color: #ffc107;
+    color: var(--ga-wb-warn);
 }
 
 .dm-lane-list-footer {
@@ -2106,7 +2044,7 @@
 }
 .ga-cmp-app .dm-readout-row .dm-readout-label {
     font-family: inherit;
-    font-size: 0.72rem;
+    font-size: var(--dm-data-size);
     font-weight: 600;
     text-align: left;
     color: var(--dm-text-secondary);
@@ -2204,7 +2142,7 @@
    detail, the table. The page is no longer held to the screen's height and the splitters go: a 2x2 grid of
    90 px panels read nothing on a phone.
    ---------------------------------------------------------------------------- */
-@media (max-width: 700px) {
+@media (max-width: 959px) {
     .dm-app.ga-cmp-app {
         height: auto;
         min-height: 100vh;
@@ -2254,5 +2192,73 @@
     }
     .ga-cmp-app .ga-wb-kinds {
         flex: 1 1 100%;
+    }
+}
+
+@media (min-width: 960px) and (max-height: 800px) {
+    .ga-cmp-app .dm-sample-cards {
+        padding-block: 5px;
+    }
+    .ga-cmp-app .dm-sample-card {
+        padding-block: 5px;
+    }
+    .ga-cmp-app .dm-sample-card-title {
+        margin-bottom: 0;
+    }
+    .ga-cmp-app .dm-panel-header {
+        padding: 4px 8px;
+    }
+    .ga-cmp-app .dm-metrics-summary {
+        gap: 4px 8px;
+    }
+    .ga-cmp-app .dm-panel-results {
+        min-height: 140px;
+    }
+    .ga-cmp-app #sample-comparison-app .dm-main {
+        --dm-row-top-pct: 56%;
+    }
+}
+.ga-cmp-app .dm-panel-header {
+    flex-wrap: wrap;
+}
+@media (max-height: 800px) {
+    .dm-step-indicator,
+    .dm-gel-filters,
+    .dm-wizard-footer {
+        padding-block: 8px;
+    }
+}
+
+.ga-cmp-app .dm-panel-title,
+.ga-cmp-app .dm-sample-card-title {
+    font-size: max(0.8125rem, var(--dm-data-size));
+}
+.ga-cmp-app .dm-sample-card-meta {
+    font-size: var(--dm-data-size);
+}
+
+.ga-cmp-app .dm-panel-header :is(.dm-mode-btn, .dm-view-btn),
+.ga-cmp-app .dm-comparison-table .sample-meta-row th,
+.ga-cmp-app .dm-metric-label {
+    font-size: var(--dm-caption-size);
+}
+@media (max-width: 900px) {
+    .dm-lane-selection-container {
+        flex-direction: column;
+    }
+    .dm-gel-preview-panel {
+        min-width: 0;
+        width: 100%;
+        max-width: none;
+        max-height: 42%;
+    }
+    .dm-gel-preview-image {
+        min-height: 0;
+        padding: 4px;
+    }
+    .dm-lane-list-panel,
+    .dm-lane-list-header .dm-input {
+        min-width: 0;
+        min-height: 0;
     }
 }

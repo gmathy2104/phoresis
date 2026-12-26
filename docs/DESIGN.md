@@ -95,6 +95,21 @@ and fill its `content` block. Standalone tools use `gel_analyzer/_ga_base_minima
   grid column on narrow screens so a truncated filename cannot widen an implicit grid track.
 - Analysis detail loads the Handsontable styles and `gel-preview.css` only when there are lanes.
 
+### Densitometry and comparison
+
+- Size the workbench against the available CSS viewport. At 960px and above it uses four
+  resizable panels. Narrower windows stack the panels and scroll vertically. At heights up to
+  800px the toolbar and cards use less padding. Keep table scrolling inside each panel.
+- With a 16px root, the main table text ranges from 12 to 16px, axis ticks from 11 to 14px
+  and the page title from 15 to 20px. A 3840 × 2160 display at 150% scaling typically has
+  2560 × 1440 CSS pixels before subtracting browser chrome. Check the actual viewport.
+- Report, help and settings cards keep actions visible and scroll the body. The sample
+  selector can use the whole screen on small devices. Size the quantification canvas from
+  its frame and let its renderer apply the device pixel ratio.
+- The profile legend in densitometry starts hidden when space is tight. The comparison
+  legend scrolls beside the plot when the panel is at least 720px wide and starts
+  collapsed on smaller panels. Both can be toggled manually.
+
 ## 5. Animations & micro-interactions
 
 The [animation helpers](../src/phoresis_ui/static/phoresis_ui/js/animations.js) handle
@@ -154,6 +169,9 @@ Omit `PHORESIS_BROWSER` to use Playwright's installed Chromium. The tests use Dj
 live test server and generated accounts. They exercise page widths, table scrolling,
 filters, theme selection with storage blocked, keyboard navigation, sidebar pinning
 and text contrast for two button variants and seven badge variants.
+Append `-k workbench` to check the four panels, axis labels, legends and dialogs with
+synthetic data and long names. These checks cover compact windows, laptops, ultrawide
+displays and 4K.
 The SAM 2.1 test runs both ONNX graphs on a synthetic rectangle, cancels a preview,
 then applies a second preview and checks the saved outline after reloading.
 The lane tests compare automatic selection with forced CPU on a synthetic grid.
